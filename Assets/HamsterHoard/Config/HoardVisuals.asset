@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d48043ca00452c40b0eada18eb24f99, type: 3}
+  m_Name: HoardVisuals
+  m_EditorClassIdentifier: 
+  Seed:
+    Snack: {fileID: 21300000, guid: d3778c3db256d404da921e91ae6dd096, type: 3}
+    Devices:
+    - {fileID: 21300000, guid: 60560870f5169d24ca0fa2bc2ff4852e, type: 3}
+    - {fileID: 21300000, guid: cca09e00bfb74b342a7b8c793e1e71ff, type: 3}
+    - {fileID: 21300000, guid: a42b9cd1e7c54814298e57ef915fcb91, type: 3}
+    Projectile: {fileID: 21300000, guid: d3778c3db256d404da921e91ae6dd096, type: 3}
+    Impact: {fileID: 21300000, guid: 24cc3445def62d240b3e053c16935713, type: 3}
+  Cookie:
+    Snack: {fileID: 21300000, guid: f31cb10a87b06ba4592d5278a7bb0fc6, type: 3}
+    Devices:
+    - {fileID: 21300000, guid: adf69cc5cc036e142b403d945dd9e5ce, type: 3}
+    - {fileID: 21300000, guid: bc18a3590210200478a52db922f09c9b, type: 3}
+    - {fileID: 21300000, guid: 6b652ce2216eed94dad848758dc00faa, type: 3}
+    Projectile: {fileID: 21300000, guid: f31cb10a87b06ba4592d5278a7bb0fc6, type: 3}
+    Impact: {fileID: 21300000, guid: 24cc3445def62d240b3e053c16935713, type: 3}
+  Jelly:
+    Snack: {fileID: 21300000, guid: d971aa91771cad94d897ba56f14b1d88, type: 3}
+    Devices:
+    - {fileID: 21300000, guid: f29d93cca75e8594bad45088328a8230, type: 3}
+    - {fileID: 21300000, guid: 15d40ecbcd1b2fe47a07a238533e812f, type: 3}
+    - {fileID: 21300000, guid: 971dfc0eca638fa429d2c218d7bb8ca5, type: 3}
+    Projectile: {fileID: 21300000, guid: d971aa91771cad94d897ba56f14b1d88, type: 3}
+    Impact: {fileID: 21300000, guid: 24cc3445def62d240b3e053c16935713, type: 3}
+  Walnut:
+    Snack: {fileID: 21300000, guid: ce2d5cdc56216d1419873f30c7f5b0b1, type: 3}
+    Devices:
+    - {fileID: 21300000, guid: 7145458181ec80d44bb00ce32083f520, type: 3}
+    - {fileID: 21300000, guid: 12978f54030c4c146a7aed7d07bd9d74, type: 3}
+    - {fileID: 21300000, guid: a25cdc2f7f052b944a40ac4dce146291, type: 3}
+    Projectile: {fileID: 21300000, guid: ce2d5cdc56216d1419873f30c7f5b0b1, type: 3}
+    Impact: {fileID: 21300000, guid: 24cc3445def62d240b3e053c16935713, type: 3}
+  Star:
+    Snack: {fileID: 21300000, guid: 7a0f2026d5c0e7040939970211bfda50, type: 3}
+    Devices: []
+    Projectile: {fileID: 21300000, guid: 7a0f2026d5c0e7040939970211bfda50, type: 3}
+    Impact: {fileID: 21300000, guid: 24cc3445def62d240b3e053c16935713, type: 3}
+  Hamster: {fileID: 21300000, guid: f76f16494bf52de4996ea89dcd36564c, type: 3}
+  HamsterHug: {fileID: 21300000, guid: 7781fa930735acb47afb7f52548e0a07, type: 3}
+  Jar: {fileID: 21300000, guid: 4798e9166f5d8974aa26b3263d57dc0a, type: 3}
+  JarFill: {fileID: 21300000, guid: 4bb4f9df769bcbe4eafefa9fd6ca0761, type: 3}
+  Backdrop: {fileID: 21300000, guid: 44fd86119d36424419cb8fff4c93886a, type: 3}
+  Panel: {fileID: 21300000, guid: ea222e6986db93c49a31c90c9f26d155, type: 3}
+  Outline: {fileID: 21300000, guid: ba910166c7f30df48b04fe0c668a1a8a, type: 3}
+  Spark: {fileID: 21300000, guid: 24cc3445def62d240b3e053c16935713, type: 3}
+  Cabinet: {fileID: 21300000, guid: 02701a0871b6d824c80131829958749b, type: 3}
+  RecessedWell: {fileID: 21300000, guid: 24c8a7fe1b904024abdbb73a1fb15fc8, type: 3}
+  LaneGate: {fileID: 21300000, guid: fee77b6cacb51ea4882cda4d2412b60e, type: 3}
+  ContactShadow: {fileID: 21300000, guid: 04ce59d51002d514cad1c9d91f95e713, type: 3}
+  Mouse: {fileID: 21300000, guid: 8acb65ddf19d11c4fbfcb1e591ebfac7, type: 3}
+  Squirrel: {fileID: 21300000, guid: e3a68a4d32ec44d4fae32e8d3004611d, type: 3}
+  Turtle: {fileID: 21300000, guid: 8ac970a543c08954fb1c4ef833ea6409, type: 3}
+  Raccoon: {fileID: 21300000, guid: 07aa77f8e8ce75446a67a35fd9c4a721, type: 3}
