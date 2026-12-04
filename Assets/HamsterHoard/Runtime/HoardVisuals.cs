@@ -16,7 +16,8 @@ namespace HamsterHoard
     {
         public SnackArt Seed, Cookie, Jelly, Walnut, Star;
         public Sprite Hamster, HamsterHug, Jar, JarFill, Backdrop, Panel, Outline, Spark;
-        public Sprite Cabinet, RecessedWell, LaneGate, ContactShadow;
+        public Sprite FieldMat, EntryArrow, LaneTrace, ContactShadow;
+        public Sprite BuildFoot, Muzzle, JellyRing;
         public Sprite Mouse, Squirrel, Turtle, Raccoon;
 
         public SnackArt Family(Snack kind)

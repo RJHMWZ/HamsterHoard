@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace HamsterHoard
 {
-    public enum HoardPhase { Prepare, Resolve, Battle, Results, Perk, Won, Lost }
+    public enum HoardPhase { Prepare, Resolve, Battle, Results, Perk, Won, Lost, Home }
 
     public sealed class HoardGame : MonoBehaviour
     {
@@ -38,6 +38,15 @@ namespace HamsterHoard
             if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;
             View.Wire(this);
             Restart(PlayerPrefs.GetInt(GuideKey) == 0);
+            Phase = HoardPhase.Home;
+            Refresh();
+        }
+
+        public void EnterField()
+        {
+            if (Phase != HoardPhase.Home) return;
+            Phase = HoardPhase.Prepare;
+            Refresh();
         }
 
         void Update()
@@ -66,7 +75,11 @@ namespace HamsterHoard
 
         void OnApplicationFocus(bool focused)
         {
-            if (!focused && Pointer) Pointer.ResetGesture();
+            if (!focused && Pointer)
+            {
+                Pointer.ResetGesture();
+                ShowDrag(null, null);
+            }
         }
 
         public void Restart(bool guide)
@@ -82,8 +95,7 @@ namespace HamsterHoard
             Stock = Level.JarCapacity;
             Record = PlayerPrefs.GetInt(RecordKey);
             Perks = new PerkSet();
-            Board = new HoardBoard(guide ? HoardLevel.DefaultSeed : Level.Seed);
-            Board.FillOpening();
+            Board = Level.OpeningBoard(guide ? HoardLevel.DefaultSeed : Level.Seed);
             cardRandom = new System.Random(Level.Seed ^ 0x6A4C19F1);
             Guide = guide ? 1 : 0;
             Notice = null;
@@ -179,7 +191,7 @@ namespace HamsterHoard
                 else if (stars > 0) Notice = "本波加餐已达 2 步";
                 else if (round > 1) Notice = $"连锁合成 ×{round}";
                 Refresh(false);
-                until = View.Clock + .18f;
+                until = View.Clock + .35f;
                 while (View.Clock < until) yield return null;
             }
         }
@@ -203,10 +215,10 @@ namespace HamsterHoard
             Battle.Impact = View.Impact;
             Battle.WallBroken = cell => { View.Impact(Snack.Walnut, cell.Col, cell.Row); View.DrawBoard(Board); };
             Battle.Interrupted = () => Phase == HoardPhase.Lost;
-            Battle.Stolen = (_, count) =>
+            Battle.Stolen = (guest, count) =>
             {
                 Stock = Mathf.Max(0, Stock - count);
-                View.Theft(count);
+                View.Theft(guest, count);
                 if (Stock == 0) Phase = HoardPhase.Lost;
                 Refresh();
             };
@@ -286,7 +298,7 @@ namespace HamsterHoard
 
         public void TogglePause()
         {
-            if (Board == null) return;
+            if (Board == null || Phase == HoardPhase.Home) return;
             Paused = !Paused;
             Pointer.ResetGesture();
             Refresh(Phase != HoardPhase.Resolve);

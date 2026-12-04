@@ -15,6 +15,15 @@ MonoBehaviour:
   Seed: 1479
   JarCapacity: 12
   BaseSwaps: 4
+  OpeningDevices:
+  - Row: 2
+    Column: 3
+    Kind: 2
+    Level: 1
+  - Row: 5
+    Column: 4
+    Kind: 4
+    Level: 2
   Waves:
   - Name: "\u7B2C\u4E00\u7F15\u9999\u6C14"
     Arrivals:

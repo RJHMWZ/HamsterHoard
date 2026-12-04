@@ -51,6 +51,14 @@ namespace HamsterHoard
         public DeviceFamily(params DeviceStats[] levels) { Levels = levels; }
     }
 
+    [Serializable] public struct OpeningDevice
+    {
+        [Range(0, HoardBoard.Rows - 1)] public int Row;
+        [Range(0, HoardBoard.Cols - 1)] public int Column;
+        public Snack Kind;
+        [Range(1, 3)] public int Level;
+    }
+
     [CreateAssetMenu(menuName = "Hamster Hoard/Level")]
     public sealed class HoardLevel : ScriptableObject
     {
@@ -58,9 +66,19 @@ namespace HamsterHoard
         public int Seed = DefaultSeed;
         [Min(1)] public int JarCapacity = 12;
         [Min(1)] public int BaseSwaps = 4;
+        public OpeningDevice[] OpeningDevices = Array.Empty<OpeningDevice>();
         public Wave[] Waves;
         public EnemyStats[] Neighbors;
         public DeviceFamily[] Devices;
+
+        public HoardBoard OpeningBoard(int seed)
+        {
+            var board = new HoardBoard(seed);
+            board.FillOpening();
+            foreach (var device in OpeningDevices)
+                board[new Cell(device.Row, device.Column)] = new Tile(device.Kind, device.Level);
+            return board;
+        }
 
         public DeviceStats Stats(Tile tile, PerkSet perks)
         {

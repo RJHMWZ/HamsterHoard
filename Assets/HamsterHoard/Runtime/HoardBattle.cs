@@ -17,6 +17,7 @@ namespace HamsterHoard
         public Snack Kind;
         public Guest Target;
         public DeviceStats Stats;
+        public Cell Source;
         public float X, Y, LaunchDistance, Traveled;
     }
 
@@ -41,7 +42,7 @@ namespace HamsterHoard
         public Action<Guest, int> Stolen;
         public Action<Cell> WallBroken;
         public Action<Snack, float, float> Impact;
-        public Action<Cell> Fired;
+        public Action<Cell, Guest> Fired;
         public Func<bool> Interrupted;
         public float Durability(Cell cell) => durability[cell.Index];
 
@@ -168,7 +169,7 @@ namespace HamsterHoard
                 }
                 if (target == null && side == null) continue;
                 cooldown[i] = stats.Interval;
-                Fired?.Invoke(cell);
+                Fired?.Invoke(cell, target ?? side);
                 if (target != null) Launch(tile.Kind, stats, cell, target);
                 if (side != null)
                 {
@@ -192,7 +193,7 @@ namespace HamsterHoard
         void Launch(Snack kind, DeviceStats stats, Cell cell, Guest target)
         {
             float dx = target.Lane - cell.Col, dy = target.Y - cell.Row;
-            shots.Add(new Shot { Kind = kind, Stats = stats, X = cell.Col, Y = cell.Row, Target = target,
+            shots.Add(new Shot { Kind = kind, Stats = stats, Source = cell, X = cell.Col, Y = cell.Row, Target = target,
                 LaunchDistance = (float)Math.Sqrt(dx * dx + dy * dy) });
         }
 

@@ -5,15 +5,9 @@ using UnityEngine.UI;
 
 namespace HamsterHoard
 {
-    [Serializable] public sealed class BoardTileView
-    {
-        public Image Icon, Outline, Health, Well;
-    }
-
     [Serializable] public sealed class LaneView
     {
-        public Image Plate;
-        public Text Number;
+        public Image Arrow, Trace;
         public Image[] Icons;
         public Text[] Counts;
     }
@@ -28,40 +22,48 @@ namespace HamsterHoard
     public sealed class HoardView : MonoBehaviour
     {
         public const float Width = 600, Height = 1120, Pitch = 80;
-        public const float BoardX = 60, BoardY = 253;
-        static readonly Color Plum = Hex(0x4B3238), Soft = Hex(0xF3DEC1), Orange = Hex(0xF1A052);
-        static readonly Color Mint = Hex(0xCDE8C8), Green = Hex(0x376958), Rose = Hex(0xB95057);
-        static readonly Color[] SnackColors = { Color.white, Hex(0x5DB799), Hex(0xE98E52), Hex(0xE97CA9),
-            Hex(0xBC865B), Hex(0xE4A44B) };
-        static readonly string[] Names = { "", "瓜子", "曲奇", "果冻", "核桃", "星星糖" };
+        public const float BoardX = 60, BoardY = 225;
+        static readonly Vector2 JarFront = new Vector2(300, -922);
+        static readonly Color Ink = Hex(0x284D40), Orange = Hex(0xB86C36), Rose = Hex(0xAB4A50);
+        static readonly Color[] SnackColors = { Color.white, Hex(0xAD7A50), Hex(0xC07746), Hex(0x83DDB4),
+            Hex(0xAE7752), Hex(0xE4A44B) };
+        static readonly string[] Snacks = { "", "瓜子", "曲奇", "果冻", "核桃", "星星糖" };
         static readonly string[] Devices = { "", "瓜子连发器", "曲奇投手", "果冻喷头", "核桃壳路障" };
         static readonly string[] PerkNames = { "再囤一口", "巨型瓜子", "曲奇碎一地", "超黏果冻", "双层核桃壳", "私房零食" };
         static readonly string[] Details = { "每波基础交换次数 +1", "瓜子连发器伤害 +25%", "曲奇溅射半径 +0.5 格",
-            "减速持续时间 +50%", "核桃壳路障最大耐久 +50%", "立即回复 4 点库存，上限 12" };
+            "减速持续时间 +50%", "核桃壳路障最大耐久 +50%", "立即回复 4 点库存" };
         static readonly Snack[] PerkIcons = { Snack.Star, Snack.Seed, Snack.Cookie, Snack.Jelly, Snack.Walnut, Snack.Cookie };
 
         public HoardVisuals Art;
-        public RectTransform Safe, Stage, EffectsRoot, BattleRoot;
-        public BoardTileView[] Tiles;
+        public RectTransform Safe, Stage, GroundUnits, TallUnits, ShotsRoot, EffectsRoot;
+        public HoardCellMarker[] Cells;
+        public HoardUnitView[] Pieces, Guests;
         public LaneView[] Lanes;
         public PerkView[] Cards;
-        public Image JarFill, Hamster, Jar, Backdrop, Cabinet;
-        public Image[] Panels;
-        public Text WaveLabel, WaveName, Stock, Swaps, Status, Hint, Footer, StartLabel, Pop, ForecastLabel, ForecastHint;
-        public Text ModalTitle, ModalBody;
-        public GameObject Overlay, CardPanel, MenuPanel;
-        public Button StartBattle, Pause, Skip, Continue, Restart, Replay;
-        public Image[] GuestIcons, GuestHealth, GuestShadows, Shots, Particles;
+        public Image JarFill, Hamster, Jar, Backdrop, FieldMat;
+        public Image[] Shots, Particles, PanelImages;
+        public Text WaveLabel, Stock, Swaps, TipLabel, Pop, ModalTitle, ModalBody;
+        public GameObject Home, Hud, Overlay, CardPanel, MenuPanel;
+        public RectTransform TipBox;
+        public Image TipArrow;
+        public Button Enter, StartBattle, Pause, Skip, Continue, Restart, Replay;
         public float Clock { get; private set; }
-        Rect previousSafe;
-        Vector2Int previousScreen;
-        HoardGame game;
-        float hugUntil, popUntil;
-        Vector2 hamsterRest;
-        float hugProgress;
+
+        readonly List<HoardUnitView> depthOrder = new List<HoardUnitView>();
         readonly List<Effect> effects = new List<Effect>();
-        readonly List<Guest> depthOrder = new List<Guest>();
         readonly float[] bounce = new float[HoardBoard.Count];
+        readonly float[] built = new float[HoardBoard.Count];
+        readonly float[] recoil = new float[HoardBoard.Count];
+        readonly Vector2[] fireDirection = new Vector2[HoardBoard.Count];
+        readonly int[,] forecast = new int[HoardBoard.Cols, 4];
+        readonly int[] summons = new int[HoardBoard.Cols];
+        Vector2Int previousScreen;
+        Rect previousSafe;
+        HoardGame game;
+        Vector2 hamsterRest, jarRest;
+        float hugUntil, popUntil;
+        Wave shownWave;
+        bool forecastBattle;
 
         sealed class Effect
         {
@@ -77,21 +79,9 @@ namespace HamsterHoard
         {
             game = controller;
             hamsterRest = Hamster.rectTransform.anchoredPosition;
-            SetSprite(Backdrop, Art.Backdrop);
-            if (Backdrop.TryGetComponent(out AspectRatioFitter backdropFit) && Art.Backdrop)
-                backdropFit.aspectRatio = Art.Backdrop.rect.width / Art.Backdrop.rect.height;
-            if (Cabinet) SetSprite(Cabinet, Art.Cabinet);
-            SetSprite(Jar, Art.Jar);
-            SetSprite(JarFill, Art.JarFill);
-            foreach (Image image in Panels) image.sprite = Art.Panel;
-            foreach (BoardTileView tile in Tiles)
-            {
-                tile.Outline.sprite = Art.Outline;
-                if (tile.Well && Art.RecessedWell) tile.Well.sprite = Art.RecessedWell;
-            }
-            foreach (LaneView lane in Lanes)
-                if (Art.LaneGate) lane.Plate.sprite = Art.LaneGate;
-            foreach (Image shadow in GuestShadows) SetSprite(shadow, Art.ContactShadow);
+            jarRest = Jar.rectTransform.anchoredPosition;
+            ApplyArt();
+            Enter.onClick.AddListener(game.EnterField);
             StartBattle.onClick.AddListener(game.BeginBattle);
             Pause.onClick.AddListener(game.TogglePause);
             Continue.onClick.AddListener(game.TogglePause);
@@ -106,124 +96,152 @@ namespace HamsterHoard
             FitSafeArea();
         }
 
+        public void ApplyArt()
+        {
+            SetSprite(Backdrop, Art.Backdrop);
+            if (Backdrop.TryGetComponent(out AspectRatioFitter fitter) && Art.Backdrop)
+                fitter.aspectRatio = Art.Backdrop.rect.width / Art.Backdrop.rect.height;
+            SetSprite(FieldMat, Art.FieldMat);
+            SetSprite(Jar, Art.Jar);
+            SetSprite(JarFill, Art.JarFill);
+            SetSprite(Hamster, Art.Hamster);
+            foreach (Image panel in PanelImages) panel.sprite = Art.Panel;
+            foreach (HoardCellMarker cell in Cells) cell.Outline.sprite = Art.Outline;
+            foreach (HoardUnitView piece in Pieces) SetSprite(piece.Shadow, Art.ContactShadow);
+            foreach (HoardUnitView guest in Guests)
+            {
+                SetSprite(guest.Shadow, Art.ContactShadow);
+                guest.SlowRing.sprite = Art.JellyRing;
+            }
+            foreach (LaneView lane in Lanes)
+            {
+                lane.Arrow.sprite = Art.EntryArrow;
+                lane.Trace.sprite = Art.LaneTrace;
+            }
+            TipArrow.sprite = Art.EntryArrow;
+        }
+
         void LateUpdate() => FitSafeArea();
 
         void FitSafeArea()
         {
             Rect safe = Screen.safeArea;
             var size = new Vector2Int(Screen.width, Screen.height);
-            if (size.x == 0 || size.y == 0 || safe.width <= 0 || safe.height <= 0) return;
+            if (size.x <= 0 || size.y <= 0 || safe.width <= 0 || safe.height <= 0) return;
             if (size == previousScreen && safe == previousSafe) return;
             previousScreen = size;
             previousSafe = safe;
             Safe.anchorMin = new Vector2(safe.xMin / size.x, safe.yMin / size.y);
             Safe.anchorMax = new Vector2(safe.xMax / size.x, safe.yMax / size.y);
             Safe.offsetMin = Safe.offsetMax = Vector2.zero;
-
-            // The root CanvasScaler already fits the whole screen, including in Edit Mode.
-            float screenScale = Mathf.Min(size.x / Width, size.y / Height);
-            float safeScale = Mathf.Min(safe.width / Width, safe.height / Height);
-            Stage.localScale = Vector3.one * (safeScale / screenScale);
+            float scale = Mathf.Min(size.x / Width, size.y / Height);
+            Stage.localScale = Vector3.one * (Mathf.Min(safe.width / Width, safe.height / Height) / scale);
         }
 
         public void ResetView()
         {
-            Clock = hugUntil = popUntil = hugProgress = 0;
+            Clock = hugUntil = popUntil = 0;
             Hamster.rectTransform.anchoredPosition = hamsterRest;
+            Hamster.rectTransform.localScale = Vector3.one;
+            Jar.rectTransform.anchoredPosition = jarRest;
+            SetSprite(Hamster, Art.Hamster);
             effects.Clear();
             Array.Clear(bounce, 0, bounce.Length);
+            Array.Clear(built, 0, built.Length);
+            Array.Clear(recoil, 0, recoil.Length);
             foreach (Image image in Particles) image.gameObject.SetActive(false);
-            SetSprite(Hamster, Art.Hamster);
-            Hamster.rectTransform.localScale = Vector3.one;
             Pop.gameObject.SetActive(false);
             ClearBattle();
         }
 
         public void DrawBoard(HoardBoard board)
         {
-            for (int i = 0; i < Tiles.Length; i++)
+            for (int i = 0; i < Pieces.Length; i++)
             {
-                Tile tile = board[Cell.FromIndex(i)];
-                SetSprite(Tiles[i].Icon, Art.Tile(tile));
-                Tiles[i].Icon.color = Color.white;
-                Tiles[i].Icon.rectTransform.localScale = Vector3.one;
+                Cell cell = Cell.FromIndex(i);
+                Tile tile = board[cell];
+                HoardUnitView view = Pieces[i];
+                bool raised = tile.Level > 0;
+                RectTransform root = raised ? TallUnits : GroundUnits;
+                if (view.transform.parent != root) view.transform.SetParent(root, false);
+                view.Show(Art.Tile(tile), Foot(cell), raised ? 87 : 63, raised ? 16 : 12, raised);
+                view.Body.enabled = built[i] <= .22f;
+                view.Pose(Vector2.zero, Vector2.one);
+                view.SlowRing.enabled = false;
             }
+            SortUnits();
         }
 
         public void ShowHighlights(HoardGame state, Cell? source = null, Cell? target = null)
         {
-            Cell? inspection = state.CanInteract && !source.HasValue ? state.Selected : null;
-            Tile selectedTile = inspection.HasValue ? state.Board[inspection.Value] : default;
-            float range = selectedTile.Level > 0 ? state.Level.Stats(selectedTile, state.Perks).Range : 0;
-            for (int i = 0; i < Tiles.Length; i++)
+            Cell? selected = source ?? state.Selected;
+            Tile item = selected.HasValue ? state.Board[selected.Value] : default;
+            float range = item.Level > 0 ? state.Level.Stats(item, state.Perks).Range : 0;
+            for (int i = 0; i < Cells.Length; i++)
             {
                 Cell cell = Cell.FromIndex(i);
-                Image outline = Tiles[i].Outline;
-                Color color = Color.clear;
+                HoardCellMarker mark = Cells[i];
+                mark.Tint.color = new Color(1, 1, .85f, (cell.Row + cell.Col) % 2 == 0 ? .075f : .025f);
+                mark.Tint.enabled = state.CanInteract;
+                Color outline = Color.clear;
                 if (state.CanInteract)
                 {
-                    if (range > 0 && Mathf.Abs(cell.Row - inspection.Value.Row) <= range)
+                    if (selected.HasValue && range > 0 && Mathf.Abs(cell.Row - selected.Value.Row) <= range)
                     {
-                        int laneDistance = Mathf.Abs(cell.Col - inspection.Value.Col);
-                        Color coverage = Green;
-                        coverage.a = laneDistance == 0 ? .45f : .26f;
-                        if (laneDistance == 0 || laneDistance == 1 && selectedTile.Kind == Snack.Seed && selectedTile.Level == 3)
-                            color = coverage;
+                        int lanes = Mathf.Abs(cell.Col - selected.Value.Col);
+                        if (lanes == 0 || lanes == 1 && item.Kind == Snack.Seed && item.Level == 3)
+                            mark.Tint.color = new Color(.15f, .57f, .46f, lanes == 0 ? .22f : .13f);
                     }
-                    if (state.Selected.HasValue && state.Selected.Value.Equals(cell)) color = Hex(0xEA8A38);
-                    if (source.HasValue && source.Value.Equals(cell)) color = Hex(0xEA8A38);
-                    if (target.HasValue && target.Value.Equals(cell) && (!source.HasValue || !source.Value.Equals(cell)))
-                        color = state.Board.CanSwap(source.Value, cell) ? Green : Rose;
-                    if (color.a == 0 && (state.Guide == 1 || state.Guide == 2))
+                    if (state.Guide == 1 || state.Guide == 2)
                     {
-                        Cell a = state.Guide == 1 ? HoardBoard.GuideSource : HoardBoard.GuideTarget;
-                        Cell b = state.Guide == 1 ? HoardBoard.GuideTarget : HoardBoard.GuideMove;
-                        if (a.Equals(cell)) color = Hex(0xEA8A38);
-                        if (b.Equals(cell)) color = Hex(0x67A48D);
+                        Cell start = state.Guide == 1 ? HoardBoard.GuideSource : HoardBoard.GuideTarget;
+                        Cell end = state.Guide == 1 ? HoardBoard.GuideTarget : HoardBoard.GuideMove;
+                        if (start.Equals(cell)) outline = Hex(0xC68235);
+                        if (end.Equals(cell)) outline = Hex(0x417A65);
                     }
+                    if (selected.HasValue && selected.Value.Equals(cell)) outline = Hex(0xCE7F35);
+                    if (target.HasValue && source.HasValue && target.Value.Equals(cell) && !source.Value.Equals(cell))
+                        outline = state.Board.CanSwap(source.Value, cell) ? Hex(0x39735E) : Rose;
                 }
-                outline.enabled = color.a > 0;
-                outline.color = color;
+                mark.Outline.enabled = outline.a > 0;
+                mark.Outline.color = outline;
             }
         }
 
         public void DrawHud(HoardGame state)
         {
+            bool home = state.Phase == HoardPhase.Home;
+            bool battle = state.Phase == HoardPhase.Battle;
+            Home.SetActive(home);
+            Hud.SetActive(!home);
             WaveLabel.text = $"第 {state.WaveIndex + 1} / {state.Level.Waves.Length} 波";
-            WaveName.text = state.Wave.Name;
             Stock.text = $"{state.Stock} / {state.Level.JarCapacity}";
-            Stock.color = state.Stock <= 4 ? Rose : Plum;
+            Stock.color = state.Stock <= 4 ? Rose : Ink;
             JarFill.fillAmount = (float)state.Stock / state.Level.JarCapacity;
-            Swaps.text = state.Phase == HoardPhase.Battle ? "防守中" : $"{state.Swaps} 步";
+            Swaps.text = state.Swaps.ToString();
             Pause.interactable = state.Phase != HoardPhase.Won && state.Phase != HoardPhase.Lost;
-            Skip.gameObject.SetActive(state.Guide > 0 && state.CanInteract);
+            Skip.gameObject.SetActive(state.CanInteract && state.Guide > 0);
+            StartBattle.gameObject.SetActive(state.Phase == HoardPhase.Prepare || state.Phase == HoardPhase.Resolve);
             StartBattle.interactable = state.CanInteract && state.Guide != 1 && state.Guide != 2;
-            StartLabel.text = state.Phase == HoardPhase.Battle ? "守住罐子！" : "开饭！";
-            Hint.text = HintFor(state);
-            Footer.text = $"最高守住 {state.Record} 波";
-            Status.text = StatusFor(state);
-            StartLabel.color = StartBattle.interactable ? Plum : Hex(0x805641);
-            ForecastLabel.text = state.Phase == HoardPhase.Battle ? "本波来客" : "来客预告";
-            Forecast(state.Wave);
+            ShowTip(state);
+            Forecast(state.Wave, battle || state.Phase == HoardPhase.Results);
             bool over = state.Phase == HoardPhase.Won || state.Phase == HoardPhase.Lost;
             bool pick = state.Phase == HoardPhase.Perk && !state.Paused;
             Overlay.SetActive(state.Paused || over || pick);
             CardPanel.SetActive(pick);
             MenuPanel.SetActive(!pick);
             Continue.gameObject.SetActive(state.Paused);
-            if (state.Paused) { ModalTitle.text = "歇一会儿"; ModalBody.text = "零食罐和货架都在等你。"; }
+            if (state.Paused) { ModalTitle.text = "歇一会儿"; ModalBody.text = "继续布阵，或从第一波重来。"; }
             else if (pick)
             {
                 ModalTitle.text = "仓鼠的新点子";
                 ModalBody.text = "选一项强化，效果持续到本局结束。";
                 for (int i = 0; i < Cards.Length; i++)
                 {
-                    Perk perk = state.Hand[i];
-                    int p = (int)perk;
+                    int p = (int)state.Hand[i];
                     SetSprite(Cards[i].Icon, Art.Family(PerkIcons[p]).Snack);
                     Cards[i].Title.text = PerkNames[p];
-                    Cards[i].Detail.text = perk == Perk.Restore
-                        ? $"立即回复 4 点库存，上限 {state.Level.JarCapacity}" : Details[p];
+                    Cards[i].Detail.text = Details[p];
                 }
             }
             else if (over)
@@ -231,60 +249,60 @@ namespace HamsterHoard
                 ModalTitle.text = state.Phase == HoardPhase.Won ? "囤货大成功！" : "零食被搬空了";
                 ModalBody.text = state.Phase == HoardPhase.Won
                     ? $"守住了全部 {state.Level.Waves.Length} 波，还剩 {state.Stock} 点零食。"
-                    : $"第 {state.WaveIndex + 1} 波失守。下次试试把装置分到不同通道。";
+                    : $"第 {state.WaveIndex + 1} 波失守。最高守住 {state.Record} 波。";
             }
         }
 
-        string StatusFor(HoardGame state)
+        void ShowTip(HoardGame state)
         {
-            if (state.Selected.HasValue && state.CanInteract)
+            string text = null;
+            Vector2 position = new Vector2(64, -988);
+            TipArrow.enabled = false;
+            if (state.CanInteract && state.Guide > 0)
             {
-                Tile tile = state.Board[state.Selected.Value];
-                if (tile.Level == 0) return tile.Kind == Snack.Star ? "星星糖 · 三连加 1 步，每波最多加 2 步"
-                    : $"{Names[(int)tile.Kind]} · 三连制作{Devices[(int)tile.Kind]}";
-                DeviceStats s = state.Level.Stats(tile, state.Perks);
-                string title = $"{Devices[(int)tile.Kind]} {tile.Level} 级";
-                switch (tile.Kind)
+                if (state.Guide == 3)
                 {
-                    case Snack.Walnut: return $"{title} · 耐久 {s.Durability:0.#}";
-                    case Snack.Cookie: return $"{title} · 伤害 {s.Damage:0.#} · 溅射 {s.Splash:0.#} 格 · 射程 {s.Range:0.#} 格";
-                    case Snack.Jelly: return $"{title} · 减速 {s.Slow:P0} / {s.Duration:0.#} 秒 · 射程 {s.Range:0.#} 格";
-                    default: return $"{title} · 伤害 {s.Damage:0.#} · 射程 {s.Range:0.#} 格";
+                    position = new Vector2(158, -996);
+                    text = "看入口预告，再开始防守";
+                }
+                else
+                {
+                    Cell source = state.Guide == 1 ? HoardBoard.GuideSource : HoardBoard.GuideTarget;
+                    Vector2 at = Center(source.Col, source.Row);
+                    position = new Vector2(at.x + 34, at.y - 25);
+                    TipArrow.enabled = true;
+                    TipArrow.rectTransform.anchoredPosition = at + new Vector2(0, 42);
+                    text = state.Guide == 1 ? "把瓜子向上换，造连发器" : "把连发器挪到右边一格";
                 }
             }
-            if (!string.IsNullOrEmpty(state.Notice)) return state.Notice;
-            if (state.Phase == HoardPhase.Battle) return "装置自动攻击，守好大零食罐";
-            if (state.CanInteract) return "点按或拖动相邻格，三连可造装置";
-            return "整理零食架中…";
+            else if (state.CanInteract && state.Selected.HasValue)
+            {
+                Tile item = state.Board[state.Selected.Value];
+                if (item.Level == 0) text = item.Kind == Snack.Star ? "星星糖 · 三连加 1 步" : Snacks[(int)item.Kind] + " · 三连合成";
+                else
+                {
+                    DeviceStats stats = state.Level.Stats(item, state.Perks);
+                    text = $"{Devices[(int)item.Kind]} {item.Level} 级";
+                    if (item.Kind == Snack.Walnut) text += $" · 耐久 {stats.Durability:0.#}";
+                    else if (item.Kind == Snack.Cookie) text += $" · 溅射 {stats.Splash:0.#} 格";
+                    else if (item.Kind == Snack.Jelly) text += $" · 减速 {stats.Slow:P0}";
+                    else text += $" · 射程 {stats.Range:0.#} 格";
+                }
+            }
+            else if (state.Notice != null && (state.Phase == HoardPhase.Prepare || state.Phase == HoardPhase.Resolve))
+                text = state.Notice;
+            TipBox.gameObject.SetActive(text != null);
+            if (text == null) return;
+            TipBox.anchoredPosition = position;
+            TipLabel.text = text;
+            TipBox.sizeDelta = new Vector2(Mathf.Min(272, TipLabel.preferredWidth + 28), 39);
         }
 
-        static string HintFor(HoardGame state)
+        void Forecast(Wave wave, bool battle)
         {
-            switch (state.Guide)
-            {
-                case 1: return "① 把橙框瓜子换到绿框，凑成三连";
-                case 2: return "② 把连发器向右挪到第 4 条通道";
-                case 3: return "③ 看第 4 条通道的预告，点击「开饭！」";
-            }
-            if (state.Phase == HoardPhase.Battle) return "防守中 · 可暂停观察";
-            if (state.CanInteract)
-            {
-                var names = new List<string>();
-                for (int i = 0; i < PerkNames.Length; i++)
-                    if (state.Perks.Has((Perk)i)) names.Add(PerkNames[i]);
-                return names.Count > 0 ? "已选 · " + string.Join(" / ", names) : "通道编号从左至右，敌人从上方进入";
-            }
-            return "";
-        }
-
-        readonly int[,] forecast = new int[HoardBoard.Cols, 4];
-        readonly int[] summons = new int[HoardBoard.Cols];
-        Wave shownWave;
-
-        void Forecast(Wave wave)
-        {
-            if (shownWave == wave) return;
+            if (shownWave == wave && forecastBattle == battle) return;
             shownWave = wave;
+            forecastBattle = battle;
             Array.Clear(forecast, 0, forecast.Length);
             Array.Clear(summons, 0, summons.Length);
             foreach (Arrival arrival in wave.Arrivals)
@@ -294,54 +312,40 @@ namespace HamsterHoard
                 if (arrival.Lane > 0) summons[arrival.Lane - 1] += arrival.Count;
                 if (arrival.Lane + 1 < Lanes.Length) summons[arrival.Lane + 1] += arrival.Count;
             }
-            ForecastHint.text = Array.Exists(summons, count => count > 0) ? "↓  橙色通道可能有援兵" : "↓  从这里进场";
             for (int lane = 0; lane < Lanes.Length; lane++)
             {
-                LaneView view = Lanes[lane];
-                int slot = 0;
-                bool boss = forecast[lane, (int)Neighbor.Raccoon] > 0;
-                bool warned = summons[lane] > 0;
-                view.Plate.color = boss ? Hex(0xD99AA5) : warned ? Hex(0xF3B777) : Soft;
-                for (int n = 0; n < 4; n++)
+                var view = Lanes[lane];
+                int shown = 0;
+                float x = BoardX + Pitch * lane;
+                for (int kind = 0; kind < 4; kind++)
                 {
-                    int count = forecast[lane, n];
-                    bool backup = n == 0 && warned;
-                    if (count == 0 && !backup) continue;
-                    SetSprite(view.Icons[slot], Art.Enemy((Neighbor)n));
-                    view.Icons[slot].gameObject.SetActive(true);
-                    view.Counts[slot].text = backup ? (count > 0 ? $"{count}+{summons[lane]}" : $"+{summons[lane]}")
-                        : n == 3 && count == 1 ? "王" : $"×{count}";
-                    slot++;
+                    int count = forecast[lane, kind];
+                    int backup = kind == 0 ? summons[lane] : 0;
+                    if (count == 0 && backup == 0) continue;
+                    Image icon = view.Icons[shown];
+                    Text number = view.Counts[shown];
+                    float y = 151 + shown % 2 * 20;
+                    float dx = shown / 2 * 39;
+                    SetSprite(icon, Art.Enemy((Neighbor)kind));
+                    Place(icon.rectTransform, x + 10 + dx, y - 4, 26, 28);
+                    Place(number.rectTransform, x + 33 + dx, y, 25, 20);
+                    number.text = backup > 0 ? (count > 0 ? $"{count}+{backup}" : $"+{backup}") : $"×{count}";
+                    number.color = backup > 0 ? Orange : Ink;
+                    icon.gameObject.SetActive(!battle);
+                    number.gameObject.SetActive(!battle);
+                    shown++;
                 }
-                if (slot > 0 && !boss && !warned) view.Plate.color = Mint;
-                view.Number.color = slot == 0 ? Hex(0x866757) : Plum;
-                for (int i = 0; i < slot; i++)
+                for (int i = shown; i < 4; i++)
                 {
-                    float x = BoardX + lane * Pitch;
-                    Image icon = view.Icons[i];
-                    Text count = view.Counts[i];
-                    if (slot == 1)
-                    {
-                        Place(icon.rectTransform, x + 23, 208, 27, 30);
-                        Place(count.rectTransform, x + 49, 210, 26, 26);
-                        count.fontSize = 15;
-                    }
-                    else
-                    {
-                        float y = 206 + i % 2 * 19;
-                        bool compact = slot > 2;
-                        float left = x + (compact ? 18 + i / 2 * 29 : 23);
-                        float size = compact ? 14 : 19;
-                        Place(icon.rectTransform, left, y, size, 19);
-                        Place(count.rectTransform, left + size, y, compact ? 17 : 24, 19);
-                        count.fontSize = compact ? 10 : 12;
-                    }
+                    view.Icons[i].gameObject.SetActive(false);
+                    view.Counts[i].gameObject.SetActive(false);
                 }
-                for (; slot < 4; slot++)
-                {
-                    view.Icons[slot].gameObject.SetActive(false);
-                    view.Counts[slot].text = "";
-                }
+                view.Arrow.enabled = view.Arrow.sprite && shown > 0;
+                Color pathColor = summons[lane] > 0 ? Hex(0xE49A6F) : Color.white;
+                pathColor.a = battle ? .46f : 1;
+                view.Trace.color = pathColor;
+                view.Trace.enabled = view.Trace.sprite && shown > 0;
+                view.Arrow.color = new Color(1, 1, 1, battle ? .42f : 1);
             }
         }
 
@@ -351,151 +355,184 @@ namespace HamsterHoard
             rect.sizeDelta = new Vector2(w, h);
         }
 
-        static Vector2 Position(float col, float row) =>
+        static Vector2 Center(float col, float row) =>
             new Vector2(BoardX + Pitch * (col + .5f), -BoardY - Pitch * (row + .5f));
-        static Vector2 Position(Cell cell) => Position(cell.Col, cell.Row);
+
+        static Vector2 Foot(Cell cell) => Center(cell.Col, cell.Row) + Vector2.down * 12;
+
+        static Vector2 GuestFoot(float lane, float row)
+        {
+            Vector2 point = Center(lane, row) + Vector2.down * 12;
+            if (row <= 6.35f) return point;
+            Vector2 edge = Center(lane, 6.35f) + Vector2.down * 12;
+            float approach = Mathf.InverseLerp(6.35f, HoardBattle.GoalY, row);
+            return Vector2.Lerp(edge, JarFront, approach);
+        }
 
         public void AnimateSwap(Cell a, Cell b, Tile oldA, Tile oldB)
         {
-            Tiles[a.Index].Icon.enabled = Tiles[b.Index].Icon.enabled = false;
-            Animate(Art.Tile(oldA), Position(a), Position(b), 64, .16f, 1, 1);
-            Animate(Art.Tile(oldB), Position(b), Position(a), 64, .16f, 1, 1);
+            Pieces[a.Index].gameObject.SetActive(false);
+            Pieces[b.Index].gameObject.SetActive(false);
+            Slide(oldA, a, b, .16f, 1);
+            Slide(oldB, b, a, .16f, 1);
+        }
+
+        void Slide(Tile tile, Cell from, Cell to, float time, float endScale)
+        {
+            Vector2 lift = Vector2.up * (tile.Level > 0 ? 30 : 17);
+            Animate(Art.Tile(tile), Foot(from) + lift, Foot(to) + lift, tile.Level > 0 ? 87 : 63, time, 1, endScale);
         }
 
         public void AnimateMerges(List<Merge> matches, int round)
         {
             foreach (Merge match in matches)
-            {
                 foreach (Cell cell in match.Cells)
                 {
-                    Tiles[cell.Index].Icon.enabled = false;
-                    Animate(Art.Tile(match.Ingredient), Position(cell), Position(match.Origin), 64, .22f, 1, .26f, 24);
+                    Pieces[cell.Index].gameObject.SetActive(false);
+                    Slide(match.Ingredient, cell, match.Origin, .23f, .16f);
                 }
-                Burst(match.Ingredient.Kind, Position(match.Origin), round > 1 ? 8 : 4);
-            }
         }
 
         public void AnimateProducts(List<Merge> matches, List<Cell> filled)
         {
-            foreach (Cell cell in filled) bounce[cell.Index] = .19f;
+            foreach (Cell cell in filled) bounce[cell.Index] = .23f;
             if (matches == null) return;
             foreach (Merge match in matches)
             {
-                bounce[match.Origin.Index] = .36f;
-                if (match.Ingredient.Kind != Snack.Star) continue;
-                Animate(Art.Spark, Position(match.Origin), Position(match.Origin) + new Vector2(0, 42), 44, .34f, .8f, .2f, 40, true);
+                Vector2 at = Foot(match.Origin);
+                if (match.Ingredient.Kind == Snack.Star)
+                {
+                    Animate(Art.Spark, at, at + Vector2.up * 44, 39, .35f, .67f, .22f, 35, true);
+                    continue;
+                }
+                var piece = Pieces[match.Origin.Index];
+                built[match.Origin.Index] = .33f;
+                piece.Body.enabled = false;
+                piece.Shadow.enabled = false;
+                if (Art.BuildFoot) Animate(Art.BuildFoot, at + Vector2.up * 20, at + Vector2.up * 13, 88, .24f, .77f, 1);
             }
         }
 
         public void DrawBattle(HoardBattle battle)
         {
-            depthOrder.Clear();
+            int used = 0;
             foreach (Guest guest in battle.Guests)
-                if (guest.Alive) depthOrder.Add(guest);
-            depthOrder.Sort(CompareDepth);
-            int index = 0;
-            foreach (Guest guest in depthOrder)
             {
-                if (index == GuestIcons.Length) break;
-                Image icon = GuestIcons[index], health = GuestHealth[index];
-                icon.gameObject.SetActive(true);
-                SetSprite(icon, Art.Enemy(guest.Kind));
-                health.gameObject.SetActive(true);
-                health.fillAmount = Mathf.Clamp01(guest.Health / guest.MaxHealth);
-                health.color = guest.Slow > 0 ? Hex(0xDC70AE) : Hex(0x6DB491);
-                Vector2 position = Position(guest.Lane, guest.Y);
-                float step = (1 + Mathf.Sin(battle.Time * 13 + guest.Order)) * 2.6f;
-                icon.rectTransform.anchoredPosition = position + Vector2.up * (6 + step);
-                float size = guest.Kind == Neighbor.Raccoon ? 102 : guest.Kind == Neighbor.Turtle ? 77 : 68;
-                size *= Mathf.Lerp(.93f, 1.06f, guest.Y / HoardBoard.Rows);
-                icon.rectTransform.sizeDelta = Vector2.one * size;
-                float squash = guest.HitPulse > 0 ? Mathf.Sin(guest.HitPulse / .19f * Mathf.PI) * .26f : 0;
-                icon.rectTransform.localScale = new Vector3(1 + squash, 1 - squash, 1);
-                health.rectTransform.anchoredPosition = position + new Vector2(0, size * .52f);
-                if (index < GuestShadows.Length)
-                {
-                    Image shadow = GuestShadows[index];
-                    shadow.gameObject.SetActive(true);
-                    shadow.rectTransform.anchoredPosition = position + Vector2.down * 2;
-                    shadow.rectTransform.sizeDelta = Vector2.one * (size * 1.1f - step);
-                    shadow.color = new Color(1, 1, 1, .9f - step * .035f);
-                }
-                index++;
+                if (!guest.Alive) continue;
+                if (used == Guests.Length) break;
+                HoardUnitView view = Guests[used++];
+                float phase = battle.Time * (guest.Slow > 0 ? 11 : 16) + guest.Order * 2.7f;
+                float step = guest.Queued ? 0 : (1 + Mathf.Sin(phase)) * 2.7f;
+                float size = guest.Kind == Neighbor.Raccoon ? 92 : guest.Kind == Neighbor.Turtle ? 73 : 66;
+                view.Show(Art.Enemy(guest.Kind), GuestFoot(guest.Lane, guest.Y), size, size * .14f, true);
+                float squash = guest.HitPulse > 0 ? Mathf.Sin(guest.HitPulse / .19f * Mathf.PI) * .19f : 0;
+                view.Pose(new Vector2(Mathf.Sin(phase * .5f) * 2, step), new Vector2(1 + squash, 1 - squash),
+                    guest.Queued ? 0 : Mathf.Sin(phase * .5f) * 5);
+                view.Health.enabled = guest.Health < guest.MaxHealth || guest.Kind == Neighbor.Raccoon;
+                view.Health.color = guest.Slow > 0 ? Hex(0x57A88A) : Hex(0xC16453);
+                view.Health.fillAmount = Mathf.Clamp01(guest.Health / guest.MaxHealth);
+                view.SlowRing.enabled = guest.Slow > 0 && view.SlowRing.sprite;
+                view.Body.color = guest.HitPulse > .11f ? Hex(0xFFECCE) : Color.white;
             }
-            for (; index < GuestIcons.Length; index++)
-            {
-                if (!GuestIcons[index].gameObject.activeSelf) break;
-                GuestIcons[index].gameObject.SetActive(false);
-                GuestHealth[index].gameObject.SetActive(false);
-                if (index < GuestShadows.Length) GuestShadows[index].gameObject.SetActive(false);
-            }
+            for (int i = used; i < Guests.Length; i++) Guests[i].gameObject.SetActive(false);
 
-            index = 0;
+            int shotIndex = 0;
             foreach (Shot shot in battle.Shots)
             {
-                if (index == Shots.Length) break;
-                Image icon = Shots[index++];
+                if (shotIndex == Shots.Length) break;
+                Image icon = Shots[shotIndex++];
                 icon.gameObject.SetActive(true);
                 SetSprite(icon, Art.Family(shot.Kind).Projectile);
                 float progress = Mathf.Clamp01(shot.Traveled / Mathf.Max(.05f, shot.LaunchDistance));
-                float arc = shot.Kind == Snack.Cookie ? Mathf.Sin(progress * Mathf.PI) * 20 : 0;
-                icon.rectTransform.anchoredPosition = Position(shot.X, shot.Y) + Vector2.up * arc;
-                float size = shot.Kind == Snack.Cookie ? 32 : shot.Kind == Snack.Jelly ? 28 : 22;
+                Vector2 origin = Foot(shot.Source);
+                Vector2 position = GuestFoot(shot.X, shot.Y);
+                float height = shot.Kind == Snack.Cookie ? Mathf.Lerp(44, 14, progress) + Mathf.Sin(progress * Mathf.PI) * 23
+                    : Mathf.Lerp(43, 15, progress);
+                icon.rectTransform.anchoredPosition = position + Vector2.up * height;
+                float size = shot.Kind == Snack.Cookie ? 33 : shot.Kind == Snack.Jelly ? 24 : 20;
                 icon.rectTransform.sizeDelta = Vector2.one * size;
-                icon.rectTransform.localEulerAngles = Vector3.forward * (shot.Kind == Snack.Cookie ? battle.Time * 410 : 0);
+                Vector2 direction = position - origin;
+                float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+                icon.rectTransform.localEulerAngles = Vector3.forward * (shot.Kind == Snack.Cookie ? battle.Time * 410 : angle - 60);
             }
-            for (; index < Shots.Length; index++)
-            {
-                if (!Shots[index].gameObject.activeSelf) break;
-                Shots[index].gameObject.SetActive(false);
-            }
-            for (int i = 0; i < Tiles.Length; i++)
+            for (int i = shotIndex; i < Shots.Length; i++) Shots[i].gameObject.SetActive(false);
+            for (int i = 0; i < Pieces.Length; i++)
             {
                 Cell cell = Cell.FromIndex(i);
                 Tile tile = game.Board[cell];
-                Image bar = Tiles[i].Health;
-                bar.enabled = tile.Kind == Snack.Walnut && tile.Level > 0;
+                Image bar = Pieces[i].Health;
+                bar.enabled = tile.Kind == Snack.Walnut && tile.Level > 0 && battle.Durability(cell) < game.Level.Stats(tile, game.Perks).Durability;
                 if (bar.enabled) bar.fillAmount = Mathf.Clamp01(battle.Durability(cell) / game.Level.Stats(tile, game.Perks).Durability);
             }
+            SortUnits();
+        }
+
+        void SortUnits()
+        {
+            depthOrder.Clear();
+            foreach (HoardUnitView piece in Pieces)
+                if (piece.gameObject.activeSelf && piece.transform.parent == TallUnits) depthOrder.Add(piece);
+            foreach (HoardUnitView enemy in Guests)
+                if (enemy.gameObject.activeSelf) depthOrder.Add(enemy);
+            depthOrder.Sort(CompareDepth);
+            for (int i = 0; i < depthOrder.Count; i++)
+                if (depthOrder[i].transform.GetSiblingIndex() != i) depthOrder[i].transform.SetSiblingIndex(i);
+        }
+
+        static int CompareDepth(HoardUnitView a, HoardUnitView b)
+        {
+            int byY = b.Foot.anchoredPosition.y.CompareTo(a.Foot.anchoredPosition.y);
+            return byY != 0 ? byY : a.GetInstanceID().CompareTo(b.GetInstanceID());
         }
 
         public void ClearBattle()
         {
-            foreach (Image image in GuestIcons) image.gameObject.SetActive(false);
-            foreach (Image image in GuestHealth) image.gameObject.SetActive(false);
-            foreach (Image image in GuestShadows) image.gameObject.SetActive(false);
+            foreach (HoardUnitView view in Guests) view.gameObject.SetActive(false);
             foreach (Image image in Shots) image.gameObject.SetActive(false);
-            foreach (BoardTileView tile in Tiles) tile.Health.enabled = false;
+            foreach (HoardUnitView piece in Pieces) piece.Health.enabled = false;
         }
 
-        static int CompareDepth(Guest a, Guest b)
+        public void Fire(Cell cell, Guest target)
         {
-            int byRow = a.Y.CompareTo(b.Y);
-            return byRow == 0 ? a.Order.CompareTo(b.Order) : byRow;
+            Vector2 origin = Foot(cell);
+            Vector2 direction = (GuestFoot(target.Lane, target.Y) - origin).normalized;
+            if (direction == Vector2.zero) direction = Vector2.up;
+            recoil[cell.Index] = .15f;
+            fireDirection[cell.Index] = direction;
+            Vector2 muzzle = origin + Vector2.up * 46 + direction * 13;
+            Snack kind = game.Board[cell].Kind;
+            Sprite flash = kind == Snack.Jelly && Art.JellyRing ? Art.JellyRing : Art.Muzzle;
+            var image = Animate(flash, muzzle, muzzle + direction * 14, kind == Snack.Cookie ? 36 : 29, .155f, 1, .45f, 32, true);
+            if (image && kind == Snack.Jelly) image.color = Hex(0xB3F1CD);
         }
 
-        public void Fire(Cell cell) => bounce[cell.Index] = .13f;
-        public void Impact(Snack kind, float x, float y) => Burst(kind, Position(x, y), kind == Snack.Cookie ? 7 : 3);
-
-        void Burst(Snack kind, Vector2 position, int amount)
+        public void Impact(Snack kind, float x, float y)
         {
-            Sprite sprite = Art.Family(kind).Impact;
+            Vector2 at = GuestFoot(x, y) + Vector2.up * 22;
+            if (kind == Snack.Jelly && Art.JellyRing)
+            {
+                Animate(Art.JellyRing, at - Vector2.up * 15, at - Vector2.up * 15, 50, .34f, .48f, 1.2f, 0, true);
+                return;
+            }
+            int amount = kind == Snack.Cookie ? 7 : 3;
+            Sprite sprite = Art.Family(kind).Impact ? Art.Family(kind).Impact : Art.Spark;
             for (int i = 0; i < amount; i++)
             {
-                float angle = (i * 2.39996f + Clock * 7);
-                Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (17 + i * 3);
-                Image image = Animate(sprite ? sprite : Art.Spark, position, position + offset, 12 + i % 3 * 3,
-                    .27f + i * .012f, 1, .3f, 150, true);
+                float angle = i * 2.39996f + Clock * 7;
+                Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (16 + i * 4);
+                Image image = Animate(sprite, at, at + offset, 10 + i % 3 * 3, .26f + i * .012f, 1, .34f, 160, true);
                 if (image) image.color = SnackColors[(int)kind];
             }
         }
 
-        public void Theft(int amount)
+        public void Theft(Guest guest, int amount)
         {
-            hugUntil = Clock + .7f;
+            hugUntil = Clock + .72f;
             popUntil = Clock + .95f;
             Pop.text = $"−{amount}";
             Pop.gameObject.SetActive(true);
+            Vector2 center = JarFront + Vector2.up * 25;
+            Animate(Art.Enemy(guest.Kind), center, center + new Vector2(-46, -12), 61, .24f, 1, .63f, -18, true);
         }
 
         public void TickEffects(float delta)
@@ -512,10 +549,10 @@ namespace HamsterHoard
                     continue;
                 }
                 float ease = 1 - (1 - t) * (1 - t);
-                RectTransform rt = fx.Image.rectTransform;
-                rt.anchoredPosition = Vector2.LerpUnclamped(fx.From, fx.To, ease);
-                rt.localScale = Vector3.one * Mathf.Lerp(fx.ScaleFrom, fx.ScaleTo, ease);
-                rt.localEulerAngles = Vector3.forward * (t * fx.Spin);
+                RectTransform rect = fx.Image.rectTransform;
+                rect.anchoredPosition = Vector2.LerpUnclamped(fx.From, fx.To, ease);
+                rect.localScale = Vector3.one * Mathf.Lerp(fx.ScaleFrom, fx.ScaleTo, ease);
+                rect.localEulerAngles = Vector3.forward * (t * fx.Spin);
                 if (fx.Fade)
                 {
                     Color color = fx.Image.color;
@@ -523,38 +560,57 @@ namespace HamsterHoard
                     fx.Image.color = color;
                 }
             }
-            for (int i = 0; i < Tiles.Length; i++)
+            for (int i = 0; i < Pieces.Length; i++)
             {
-                if (bounce[i] <= 0) continue;
-                bounce[i] = Mathf.Max(0, bounce[i] - delta);
-                float factor = 1 + Mathf.Sin(bounce[i] * 14) * .18f;
-                Tiles[i].Icon.rectTransform.localScale = Vector3.one * factor;
+                HoardUnitView piece = Pieces[i];
+                if (built[i] > 0)
+                {
+                    built[i] = Mathf.Max(0, built[i] - delta);
+                    if (built[i] > .22f) continue;
+                    piece.Body.enabled = piece.Shadow.enabled = true;
+                    float t = 1 - built[i] / .22f;
+                    float scale = Mathf.Lerp(.69f, 1, t) + Mathf.Sin(t * Mathf.PI) * .2f;
+                    piece.Pose(Vector2.up * Mathf.Sin(t * Mathf.PI) * 8, Vector2.one * scale);
+                }
+                else if (recoil[i] > 0)
+                {
+                    recoil[i] = Mathf.Max(0, recoil[i] - delta);
+                    float force = recoil[i] / .15f;
+                    piece.Pose(-fireDirection[i] * force * 7, Vector2.one, -fireDirection[i].x * force * 8);
+                }
+                else if (bounce[i] > 0)
+                {
+                    bounce[i] = Mathf.Max(0, bounce[i] - delta);
+                    float lift = Mathf.Sin(bounce[i] / .23f * Mathf.PI) * 7;
+                    piece.Pose(Vector2.up * lift, Vector2.one);
+                }
             }
             bool hugging = Clock < hugUntil;
-            hugProgress = Mathf.MoveTowards(hugProgress, hugging ? 1 : 0, delta * 10);
-            Hamster.rectTransform.anchoredPosition = hamsterRest + new Vector2(26 * hugProgress, 6 * hugProgress);
+            float hugProgress = Mathf.Clamp01((hugUntil - Clock) * 8);
+            Hamster.rectTransform.anchoredPosition = hamsterRest + new Vector2(-24 * hugProgress, 2 * hugProgress);
             SetSprite(Hamster, hugging && Art.HamsterHug ? Art.HamsterHug : Art.Hamster);
-            Hamster.rectTransform.localScale = hugging ? new Vector3(1.05f, .9f + .1f * Mathf.Sin(Clock * 20), 1)
-                : new Vector3(1, 1 + Mathf.Sin(Clock * 2.9f) * .022f, 1);
+            Hamster.rectTransform.localScale = new Vector3(1, hugging ? .93f + .065f * Mathf.Sin(Clock * 19) : 1);
+            Jar.rectTransform.anchoredPosition = jarRest;
             Pop.gameObject.SetActive(Clock < popUntil);
             if (Pop.gameObject.activeSelf)
-                Pop.rectTransform.anchoredPosition = new Vector2(477, -864 + (1 - (popUntil - Clock) / .95f) * 30);
+                Pop.rectTransform.anchoredPosition = new Vector2(JarFront.x - 38, -828 + (1 - (popUntil - Clock) / .95f) * 31);
         }
 
         Image Animate(Sprite sprite, Vector2 from, Vector2 to, float size, float duration,
             float scaleFrom, float scaleTo, float spin = 0, bool fade = false)
         {
+            if (!sprite) return null;
             foreach (Image image in Particles)
             {
                 if (image.gameObject.activeSelf) continue;
                 image.gameObject.SetActive(true);
                 SetSprite(image, sprite);
                 image.color = Color.white;
-                RectTransform rt = image.rectTransform;
-                rt.sizeDelta = Vector2.one * size;
-                rt.anchoredPosition = from;
-                rt.localScale = Vector3.one * scaleFrom;
-                rt.localEulerAngles = Vector3.zero;
+                RectTransform rect = image.rectTransform;
+                rect.sizeDelta = new Vector2(size, size * sprite.rect.height / sprite.rect.width);
+                rect.anchoredPosition = from;
+                rect.localScale = Vector3.one * scaleFrom;
+                rect.localEulerAngles = Vector3.zero;
                 effects.Add(new Effect { Image = image, From = from, To = to, Start = Clock, Duration = duration,
                     ScaleFrom = scaleFrom, ScaleTo = scaleTo, Spin = spin, Fade = fade });
                 return image;
