@@ -214,6 +214,7 @@ MonoBehaviour:
       Range: 0
       Splash: 0
       Slow: 0.35
+      AreaRadius: 1
       AimDepth: 0
       Durability: 0
       ShotSpeed: 0
@@ -222,6 +223,7 @@ MonoBehaviour:
       Range: 0
       Splash: 0
       Slow: 0.5
+      AreaRadius: 1.5
       AimDepth: 0
       Durability: 0
       ShotSpeed: 0
@@ -230,6 +232,7 @@ MonoBehaviour:
       Range: 0
       Splash: 0
       Slow: 0.65
+      AreaRadius: 2
       AimDepth: 0
       Durability: 0
       ShotSpeed: 0

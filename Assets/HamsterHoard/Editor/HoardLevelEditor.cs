@@ -25,7 +25,7 @@ namespace HamsterHoard
                     Damage, Interval, (nameof(DeviceStats.Range), "横向射程／格"), ShotSpeed,
                     (nameof(DeviceStats.Splash), "溅射半径／格"), (nameof(DeviceStats.AimDepth), "索敌深度／格"));
                 Device(devices, Snack.Jelly, "果冻 · 地板减速",
-                    (nameof(DeviceStats.Slow), "减速比例"));
+                    (nameof(DeviceStats.Slow), "减速比例"), (nameof(DeviceStats.AreaRadius), "范围半径／格"));
                 Device(devices, Snack.Walnut, "核桃 · 可被啃碎的路障",
                     (nameof(DeviceStats.Durability), "路障耐久"));
             }

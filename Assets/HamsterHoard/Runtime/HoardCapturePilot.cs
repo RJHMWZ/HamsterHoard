@@ -12,6 +12,7 @@ namespace HamsterHoard
         public const string Work = "Temp/HoardPlaytest";
         const string Guide = "HamsterHoard.Guide";
         int originalGuide;
+        readonly int[] originalUnlocks = new int[(int)Snack.SwapBox];
         bool prefsCaptured;
         HoardGame game;
         HoardLevel originalLevel, testLevel;
@@ -20,6 +21,8 @@ namespace HamsterHoard
         {
             string mode = File.ReadAllText(Work + ".mode").Trim();
             originalGuide = PlayerPrefs.GetInt(Guide, -1);
+            for (int i = 0; i < originalUnlocks.Length; i++)
+                originalUnlocks[i] = PlayerPrefs.GetInt(HoardGame.CodexKey + (Snack)(i + 1), -1);
             prefsCaptured = true;
             game = FindObjectOfType<HoardGame>();
             yield return null;
@@ -99,8 +102,7 @@ namespace HamsterHoard
                 RequirePlainBoard();
             }
             Restart();
-            game.View.Pause.onClick.Invoke();
-            game.View.Replay.onClick.Invoke();
+            game.Restart(true);
             Require(game.Guide == 1 && game.View.TipBox.gameObject.activeSelf, "Contextual tutorial");
             int moves = game.Swaps;
             Require(game.View.Swaps.text == moves.ToString() && HeartsMatchHealth(), "HUD shows moves and five full hearts");
@@ -158,7 +160,7 @@ namespace HamsterHoard
             limit = Time.realtimeSinceStartup + 4;
             while (game.Phase != HoardPhase.Perk && Time.realtimeSinceStartup < limit) yield return null;
             Require(game.Hand != null && game.Hand.Length == 3, "Wave two enters three-choice overlay");
-            game.View.Cards[0].Button.onClick.Invoke();
+            game.View.Panels.PerkButtons[0].onClick.Invoke();
             limit = Time.realtimeSinceStartup + 4;
             while (game.WaveIndex < 2 && Time.realtimeSinceStartup < limit) yield return null;
             Require(game.WaveIndex == 2 && game.Phase == HoardPhase.Prepare, "Perk selection advances next wave");
@@ -290,9 +292,11 @@ namespace HamsterHoard
                     "Spending a move locks the board until the swap settles");
                 float limit = Time.realtimeSinceStartup + 5;
                 while (game.Phase == HoardPhase.Resolve && Time.realtimeSinceStartup < limit) yield return null;
-                Require(game.Phase == (remaining == 1 ? HoardPhase.Battle : HoardPhase.Prepare),
-                    "Invasion triggers only when the final move has settled");
+                bool autoDeploy = remaining == 1 && !game.Board.HasRewardChest();
+                Require(game.Phase == (autoDeploy ? HoardPhase.Battle : HoardPhase.Prepare),
+                    "The final move settles before battle or chest redemption");
             }
+            if (game.CanDeploy) game.Deploy();
         }
 
         (Cell, Cell) FindQuietSwap()
@@ -317,14 +321,14 @@ namespace HamsterHoard
             Texture2D atlas = game.View.FieldMat.sprite.texture;
             Texture2D burrow = game.View.EntryHoles[0].sprite.texture;
             foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))
-                Require(!image.sprite || image.sprite.texture == atlas || image.sprite.texture == burrow,
+                Require(!image.sprite || image.sprite == HoardPanels.PanelShape || image.sprite.texture == atlas || image.sprite.texture == burrow,
                     "Unexpected sprite in " + image.name);
         }
 
         void Restart()
         {
             game.View.Pause.onClick.Invoke();
-            game.View.Restart.onClick.Invoke();
+            game.View.Panels.Restart.onClick.Invoke();
         }
 
         void Tap(Cell at) => Gesture(at, at, -1);
@@ -388,6 +392,11 @@ namespace HamsterHoard
             if (!prefsCaptured) return;
             prefsCaptured = false;
             if (originalGuide >= 0) PlayerPrefs.SetInt(Guide, originalGuide); else PlayerPrefs.DeleteKey(Guide);
+            for (int i = 0; i < originalUnlocks.Length; i++)
+            {
+                string key = HoardGame.CodexKey + (Snack)(i + 1);
+                if (originalUnlocks[i] >= 0) PlayerPrefs.SetInt(key, originalUnlocks[i]); else PlayerPrefs.DeleteKey(key);
+            }
             PlayerPrefs.Save();
         }
     }

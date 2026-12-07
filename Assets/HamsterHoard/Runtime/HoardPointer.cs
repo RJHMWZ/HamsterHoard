@@ -18,7 +18,7 @@ namespace HamsterHoard
 
         public void OnPointerDown(PointerEventData input)
         {
-            if (owner.HasValue || !Game.CanInteract || input.button != PointerEventData.InputButton.Left) return;
+            if (owner.HasValue || !Game.CanUseBoard || input.button != PointerEventData.InputButton.Left) return;
             if (!Local(input, out origin)) return;
             source = At(origin);
             if (!source.Valid) return;
@@ -29,10 +29,12 @@ namespace HamsterHoard
         {
             if (owner != input.pointerId) return;
             owner = null;
-            if (!Game.CanInteract || Canceled(input.pointerId) || !Local(input, out Vector2 local)) return;
+            if (!Game.CanUseBoard || Canceled(input.pointerId) || !Local(input, out Vector2 local)) return;
             Cell target = Destination(local);
-            if (!At(local).Valid || !target.Valid || source.Equals(target)) return;
-            Game.Swap(source, target);
+            Cell released = At(local);
+            if (!released.Valid || !target.Valid) return;
+            if (!source.Equals(target)) Game.Swap(source, target);
+            else if (source.Equals(released)) Game.OpenChest(source);
         }
 
         static bool Canceled(int pointerId)

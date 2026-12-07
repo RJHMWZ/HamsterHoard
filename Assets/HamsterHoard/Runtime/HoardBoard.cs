@@ -7,10 +7,21 @@ namespace HamsterHoard
 
     public readonly struct Tile : IEquatable<Tile>
     {
+        internal const int MaxLevel = 3;
         public readonly Snack Kind;
         public readonly int Level;
         public Tile(Snack kind, int level = 0) { Kind = kind; Level = level; }
-        public bool CanMatch => Kind != Snack.Empty && Level < 3;
+        public bool CanMatch => Kind != Snack.Empty && Level < MaxLevel;
+        internal bool IsFinalChest => Kind == Snack.SwapBox && Level == MaxLevel;
+        internal bool IsSlowDevice => Kind == Snack.Jelly && Level > 0;
+        internal bool Stashes => Level == 0 || Kind == Snack.SwapBox;
+        internal int ChestMoves => Kind != Snack.SwapBox ? 0 : Level switch
+        {
+            1 => 2,
+            2 => 8,
+            MaxLevel => 28,
+            _ => 0
+        };
         public bool Equals(Tile other) => Kind == other.Kind && Level == other.Level;
         public override string ToString() => $"{Kind}:{Level}";
     }
@@ -60,9 +71,13 @@ namespace HamsterHoard
             Refill(true);
         }
 
-        public bool CanSwap(Cell a, Cell b) =>
-            a.Valid && b.Valid && a.NextTo(b) &&
-            this[a].Kind != Snack.Empty && this[b].Kind != Snack.Empty && !this[a].Equals(this[b]);
+        public bool CanSwap(Cell a, Cell b)
+        {
+            if (!a.Valid || !b.Valid || !a.NextTo(b)) return false;
+            Tile first = this[a], second = this[b];
+            return first.Kind != Snack.Empty && second.Kind != Snack.Empty &&
+                !first.IsFinalChest && !second.IsFinalChest && !first.Equals(second);
+        }
 
         public bool TrySwap(Cell a, Cell b)
         {
@@ -146,16 +161,20 @@ namespace HamsterHoard
             return index;
         }
 
-        public int Commit(List<Merge> matches)
+        public void Commit(List<Merge> matches)
         {
-            int rewards = 0;
             foreach (var match in matches)
             {
                 foreach (Cell cell in match.Cells) this[cell] = default;
-                if (match.Ingredient.Kind == Snack.SwapBox) rewards++;
-                else this[match.Origin] = new Tile(match.Ingredient.Kind, match.Ingredient.Level + 1);
+                this[match.Origin] = new Tile(match.Ingredient.Kind, match.Ingredient.Level + 1);
             }
-            return rewards;
+        }
+
+        internal bool HasRewardChest()
+        {
+            for (int i = 0; i < Count; i++)
+                if (this[Cell.FromIndex(i)].ChestMoves > 0) return true;
+            return false;
         }
 
         public List<Cell> Refill(bool constrained)

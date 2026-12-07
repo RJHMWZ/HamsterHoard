@@ -10,6 +10,7 @@ namespace HamsterHoard
     {
         public const int CastleMaxHealth = 5;
         const string GuideKey = "HamsterHoard.Guide";
+        internal const string CodexKey = "HamsterHoard.Codex.";
         public HoardLevel Level;
         public HoardView View;
         public HoardPointer Pointer;
@@ -18,21 +19,29 @@ namespace HamsterHoard
         public HoardBattle Battle { get; private set; }
         public HoardPhase Phase { get; private set; }
         public bool Paused { get; private set; }
+        public bool CodexOpen { get; private set; }
         public int WaveIndex { get; private set; }
         public int CastleHealth { get; private set; }
         public int Swaps { get; private set; }
         public int Guide { get; private set; }
         public Perk[] Hand { get; private set; }
-        public bool CanInteract => Phase == HoardPhase.Prepare && !Paused && Swaps > 0;
+        internal bool CanUseBoard => Phase == HoardPhase.Prepare && !Paused && !CodexOpen;
+        internal bool CanDeploy => CanUseBoard && Swaps == 0;
+        public bool CanInteract => CanUseBoard && Swaps > 0;
         public Wave Wave => Level.Waves[WaveIndex];
         System.Random cardRandom;
-        int rewardUsed;
+        readonly int[] unlockedLevels = new int[(int)Snack.SwapBox];
 
         IEnumerator sequence;
 
         void Start()
         {
             if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;
+            for (int i = 0; i < unlockedLevels.Length; i++)
+            {
+                Snack kind = (Snack)(i + 1);
+                unlockedLevels[i] = Mathf.Clamp(PlayerPrefs.GetInt(CodexKey + kind), 0, Tile.MaxLevel);
+            }
             View.Wire(this);
             Restart(PlayerPrefs.GetInt(GuideKey) == 0);
             Phase = HoardPhase.Home;
@@ -54,7 +63,7 @@ namespace HamsterHoard
 
         void Advance(float delta)
         {
-            if (Paused || Board == null) return;
+            if (Paused || CodexOpen || Board == null) return;
             if (Phase == HoardPhase.Battle)
             {
                 Battle.Tick(delta);
@@ -81,13 +90,14 @@ namespace HamsterHoard
             Battle = null;
             Hand = null;
             Paused = false;
+            CodexOpen = false;
 
             WaveIndex = 0;
-            rewardUsed = 0;
             Swaps = Level.BaseSwaps;
             CastleHealth = CastleMaxHealth;
             Perks = new PerkSet();
             Board = Level.OpeningBoard(guide ? HoardLevel.DefaultSeed : Level.Seed);
+            RecordDevices();
             cardRandom = new System.Random(Level.Seed ^ 0x6A4C19F1);
             Guide = guide ? 1 : 0;
             Phase = HoardPhase.Prepare;
@@ -108,6 +118,42 @@ namespace HamsterHoard
         {
             PlayerPrefs.SetInt(GuideKey, 1);
             PlayerPrefs.Save();
+        }
+
+        internal int UnlockedLevel(Snack kind) => unlockedLevels[(int)kind - 1];
+
+        void RecordDevices()
+        {
+            bool changed = false;
+            for (int i = 0; i < HoardBoard.Count; i++)
+            {
+                Tile tile = Board[Cell.FromIndex(i)];
+                if (tile.Level == 0 || tile.Kind < Snack.Seed || tile.Kind > Snack.SwapBox ||
+                    tile.Level <= UnlockedLevel(tile.Kind)) continue;
+                unlockedLevels[(int)tile.Kind - 1] = tile.Level;
+                PlayerPrefs.SetInt(CodexKey + tile.Kind, tile.Level);
+                changed = true;
+            }
+            if (changed) PlayerPrefs.Save();
+        }
+
+        internal void OpenChest(Cell cell)
+        {
+            if (!CanUseBoard || !cell.Valid) return;
+            Tile tile = Board[cell];
+            int moves = tile.ChestMoves;
+            if (moves == 0) return;
+            Board[cell] = default;
+            List<Cell> filled = Board.Refill(true);
+            Swaps += moves;
+            View.AnimateChestOpen(cell, tile);
+            Refresh();
+            View.AnimateProducts(null, filled);
+        }
+
+        internal void Deploy()
+        {
+            if (CanDeploy) BeginBattle();
         }
 
         public void Swap(Cell source, Cell target)
@@ -135,7 +181,7 @@ namespace HamsterHoard
             while (settle.MoveNext()) yield return null;
             if (Guide == 1 || Guide == 2) Guide++;
             Phase = HoardPhase.Prepare;
-            if (Swaps == 0) BeginBattle();
+            if (Swaps == 0 && !Board.HasRewardChest()) BeginBattle();
             else Refresh();
         }
 
@@ -151,10 +197,8 @@ namespace HamsterHoard
                 float until = View.Clock + .22f;
                 while (View.Clock < until) yield return null;
 
-                int stars = Board.Commit(matches);
-                int earned = Mathf.Min(2 - rewardUsed, stars);
-                rewardUsed += earned;
-                Swaps += earned;
+                Board.Commit(matches);
+                RecordDevices();
                 List<Cell> filled = Board.Refill(round >= 8 || guideOpening);
                 View.DrawBoard(Board);
                 View.AnimateProducts(matches, filled);
@@ -219,7 +263,7 @@ namespace HamsterHoard
 
         public void Choose(int index)
         {
-            if (Paused || Phase != HoardPhase.Perk || Hand == null || index < 0 || index >= Hand.Length) return;
+            if (Paused || CodexOpen || Phase != HoardPhase.Perk || Hand == null || index < 0 || index >= Hand.Length) return;
             Perk perk = Hand[index];
             Hand = null;
             if (Perks.Add(perk) && perk == Perk.Restore) CastleHealth = Mathf.Min(CastleMaxHealth, CastleHealth + 4);
@@ -231,7 +275,6 @@ namespace HamsterHoard
         IEnumerator NextWave()
         {
             WaveIndex++;
-            rewardUsed = 0;
             Swaps = Level.BaseSwaps + (Perks.Has(Perk.MoreSwaps) ? 1 : 0);
             Phase = HoardPhase.Resolve;
             List<Cell> filled = Board.Refill(false);
@@ -251,10 +294,19 @@ namespace HamsterHoard
 
         public void TogglePause()
         {
-            if (Board == null || Phase == HoardPhase.Home) return;
+            if (CodexOpen) { ToggleCodex(); return; }
+            if (Board == null || Phase == HoardPhase.Home || Phase == HoardPhase.Won || Phase == HoardPhase.Lost) return;
             Paused = !Paused;
             Pointer.ResetGesture();
-            Refresh(Phase != HoardPhase.Resolve);
+            Refresh(false);
+        }
+
+        public void ToggleCodex()
+        {
+            if (Board == null) return;
+            CodexOpen = !CodexOpen;
+            Pointer.ResetGesture();
+            Refresh(false);
         }
 
         void Refresh(bool board = true)

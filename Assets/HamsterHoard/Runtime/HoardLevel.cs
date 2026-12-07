@@ -34,7 +34,7 @@ namespace HamsterHoard
 
     [Serializable] public struct DeviceStats
     {
-        [Min(0)] public float Damage, Interval, Range, Splash, AimDepth, Durability, ShotSpeed;
+        [Min(0)] public float Damage, Interval, Range, Splash, AimDepth, Durability, ShotSpeed, AreaRadius;
         [Range(0, .85f)] public float Slow;
     }
 
@@ -74,12 +74,33 @@ namespace HamsterHoard
 
         public DeviceStats Stats(Tile tile, PerkSet perks)
         {
-            DeviceStats stats = Devices[(int)tile.Kind - 1].Levels[tile.Level - 1];
+            DeviceStats stats = BaseStats(tile);
             if (tile.Kind == Snack.Seed && perks.Has(Perk.SeedDamage)) stats.Damage *= 1.25f;
             if (tile.Kind == Snack.Cookie && perks.Has(Perk.CookieRadius)) stats.Splash += .5f;
             if (tile.Kind == Snack.Jelly && perks.Has(Perk.JellySlow)) stats.Slow = Mathf.Min(.85f, stats.Slow + .15f);
             if (tile.Kind == Snack.Walnut && perks.Has(Perk.WalnutHealth)) stats.Durability *= 1.5f;
             return stats;
+        }
+
+        internal DeviceStats BaseStats(Tile tile) => Devices[(int)tile.Kind - 1].Levels[tile.Level - 1];
+
+        internal void FillSlowField(HoardBoard board, PerkSet perks, float[] field)
+        {
+            Array.Clear(field, 0, field.Length);
+            for (int i = 0; i < HoardBoard.Count; i++)
+            {
+                Cell source = Cell.FromIndex(i);
+                Tile tile = board[source];
+                if (!tile.IsSlowDevice) continue;
+                DeviceStats stats = Stats(tile, perks);
+                float radiusSquared = stats.AreaRadius * stats.AreaRadius;
+                for (int j = 0; j < HoardBoard.Count; j++)
+                {
+                    Cell cell = Cell.FromIndex(j);
+                    int dx = cell.Col - source.Col, dy = cell.Row - source.Row;
+                    if (dx * dx + dy * dy <= radiusSquared) field[j] = Math.Max(field[j], stats.Slow);
+                }
+            }
         }
     }
 

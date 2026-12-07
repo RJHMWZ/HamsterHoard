@@ -42,6 +42,7 @@ namespace HamsterHoard
         readonly List<Guest> movement = new List<Guest>();
         readonly float[] cooldown = new float[HoardBoard.Count];
         readonly float[] durability = new float[HoardBoard.Count];
+        readonly float[] slowField = new float[HoardBoard.Count];
         int spawned;
         public float Time { get; private set; }
         public int Pending => pending.Count;
@@ -60,6 +61,7 @@ namespace HamsterHoard
             this.board = board;
             this.level = level;
             this.perks = perks;
+            level.FillSlowField(board, perks, slowField);
             foreach (Arrival arrival in wave.Arrivals)
             {
                 for (int i = 0; i < arrival.Count; i++)
@@ -139,11 +141,9 @@ namespace HamsterHoard
 
         float TerrainSlow(Guest guest, float resistance)
         {
-            if (guest.VaultTime >= 0) return 0;
+            if (guest.VaultTime > VaultCharge && guest.VaultTime < VaultCharge + guest.VaultDuration) return 0;
             var cell = new Cell((int)Math.Floor(guest.Y + .5f), guest.Lane);
-            if (!cell.Valid) return 0;
-            Tile tile = board[cell];
-            return tile.Kind == Snack.Jelly && tile.Level > 0 ? level.Stats(tile, perks).Slow * (1 - resistance) : 0;
+            return cell.Valid ? slowField[cell.Index] * (1 - resistance) : 0;
         }
 
         float Walk(Guest guest, Guest leader, float speed, float bite, float delta)
@@ -158,7 +158,7 @@ namespace HamsterHoard
             {
                 var cell = new Cell(row, guest.Lane);
                 Tile tile = board[cell];
-                if (tile.Level == 0 || tile.Kind == Snack.Jelly) continue;
+                if (tile.Stashes || tile.IsSlowDevice) continue;
                 bool wall = tile.Kind == Snack.Walnut;
                 if (wall && durability[cell.Index] <= 0) continue;
                 float stop = row + (wall ? .49f : VaultApproach);

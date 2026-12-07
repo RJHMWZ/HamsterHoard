@@ -32,7 +32,7 @@ namespace HamsterHoard
         public Sprite Tile(Tile tile)
         {
             if (tile.Kind == Snack.Empty) return null;
-            if (tile.Kind == Snack.SwapBox) return Chests[0];
+            if (tile.Kind == Snack.SwapBox) return Chests[tile.Level];
             SnackArt art = Family(tile.Kind);
             return tile.Level == 0 ? art.Snack : art.Devices[tile.Level - 1];
         }

@@ -10,13 +10,13 @@ namespace HamsterHoard
         internal bool Airborne;
         internal Image JumpShadow;
 
-        public void Show(Sprite sprite, Vector2 foot, float size, float footInset, float heightScale = 1)
+        public void Show(Sprite sprite, Vector2 foot, float size, float footInset)
         {
             gameObject.SetActive(sprite != null);
             if (!sprite) return;
             Foot.anchoredPosition = foot;
             Body.sprite = sprite;
-            float height = size * sprite.rect.height / sprite.rect.width * heightScale;
+            float height = size * sprite.rect.height / sprite.rect.width;
             Body.rectTransform.sizeDelta = new Vector2(size, height);
             Rest = new Vector2(0, -footInset);
             Health.rectTransform.anchoredPosition = new Vector2(-17, height - footInset + 6);
