@@ -202,7 +202,7 @@ namespace HamsterHoard
             Battle = new HoardBattle(Board, Level, Perks, Wave);
             Battle.Fired = View.Fire;
             Battle.Impact = View.Impact;
-            Battle.WallBroken = cell => { View.Impact(Snack.Walnut, cell.Col, cell.Row); View.DrawBoard(Board); };
+            Battle.WallBroken = cell => { View.BreakWall(cell); View.DrawBoard(Board); };
             Battle.Interrupted = () => Phase == HoardPhase.Lost;
             Battle.ReachedCastle = guest =>
             {
@@ -211,6 +211,7 @@ namespace HamsterHoard
                 if (CastleHealth == 0) Phase = HoardPhase.Lost;
                 Refresh();
             };
+            View.StashSnacks();
             Refresh();
         }
 
@@ -264,6 +265,7 @@ namespace HamsterHoard
             Swaps = Level.BaseSwaps + (Perks.Has(Perk.MoreSwaps) ? 1 : 0);
             Phase = HoardPhase.Resolve;
             List<Cell> filled = Board.Refill(false);
+            View.RevealSnacks(Board);
             Refresh();
             View.AnimateProducts(null, filled);
             if (filled.Count > 0)

@@ -7,6 +7,8 @@ namespace HamsterHoard
     {
         public Image Body, Health;
         public RectTransform Foot => (RectTransform)transform;
+        internal bool Airborne;
+        internal Image JumpShadow;
 
         public void Show(Sprite sprite, Vector2 foot, float size, float footInset)
         {

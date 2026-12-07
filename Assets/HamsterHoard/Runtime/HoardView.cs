@@ -26,6 +26,7 @@ namespace HamsterHoard
         static readonly float[] ColumnCenters = { 75.5f, 208, 340.5f, 473, 606, 738.5f, 871, 1003.5f };
         static readonly float[] RowCenters = { 80.5f, 214, 344.5f, 473.5f, 604, 733, 860, 978.5f };
         const float SnackSize = 45, DeviceSize = 62, ShotLift = 32;
+        const float SnackPop = .15f, SnackDive = .21f, VaultHeight = 52;
         internal const float EntryHopDuration = .40f;
         static readonly Color Rose = Hex(0xAB4A50);
         static readonly Color EmptyHeartTint = new Color32(138, 172, 192, 105);
@@ -64,6 +65,7 @@ namespace HamsterHoard
         HoardGame game;
         Vector2 hamsterRest, castleRest;
         float hugUntil;
+        float? stashStartedAt;
 
         sealed class Effect
         {
@@ -122,6 +124,7 @@ namespace HamsterHoard
         public void ResetView()
         {
             Clock = hugUntil = 0;
+            stashStartedAt = null;
             Hamster.rectTransform.anchoredPosition = hamsterRest;
             Hamster.rectTransform.localScale = Vector3.one;
             Castle.rectTransform.anchoredPosition = castleRest;
@@ -149,8 +152,39 @@ namespace HamsterHoard
                 view.Show(sprite, Foot(cell), raised ? DeviceSize : SnackSize, BodyInset(sprite, raised));
                 view.Body.enabled = built[i] <= .22f;
                 view.Pose(Vector2.zero, Vector2.one);
+                if (!raised && sprite && stashStartedAt.HasValue) PoseStashedSnack(view, StashAge(cell));
             }
             SortUnits();
+        }
+
+        public void StashSnacks() => stashStartedAt = Clock;
+
+        public void RevealSnacks(HoardBoard board)
+        {
+            stashStartedAt = null;
+            for (int i = 0; i < Pieces.Length; i++)
+            {
+                Tile tile = board[Cell.FromIndex(i)];
+                if (tile.Kind != Snack.Empty && tile.Level == 0) bounce[i] = .23f;
+            }
+        }
+
+        float StashAge(Cell cell) =>
+            Clock - stashStartedAt.Value - (HoardBoard.Rows - 1 - cell.Row) * .033f - (cell.Col % 4) * .017f;
+
+        static void PoseStashedSnack(HoardUnitView piece, float age)
+        {
+            piece.Body.enabled = age < SnackPop + SnackDive;
+            if (!piece.Body.enabled) return;
+            float pop = Mathf.Clamp01(age / SnackPop);
+            float dive = Mathf.Clamp01((age - SnackPop) / SnackDive);
+            float turn = piece.Foot.anchoredPosition.x < Width * .5f ? -1 : 1;
+            float bounce = Mathf.Sin(pop * Mathf.PI * .5f);
+            Vector2 scale = new Vector2(1 + .08f * bounce, 1 - .06f * bounce) *
+                Mathf.Lerp(1, .05f, Mathf.SmoothStep(0, 1, dive));
+            float lift = Mathf.Lerp(12 * bounce, -6, dive * dive);
+            float centerOffset = (1 - scale.y) * piece.Body.rectTransform.rect.height * .5f;
+            piece.Pose(new Vector2(0, lift + centerOffset), scale, turn * (12 * bounce + 155 * dive));
         }
 
         public void ShowHighlights(HoardGame state, Cell? source = null, Cell? target = null)
@@ -353,23 +387,44 @@ namespace HamsterHoard
                 if (used == Guests.Length) break;
                 HoardUnitView view = Guests[used++];
                 float entry = Mathf.Clamp01((battle.Time - guest.SpawnedAt) / EntryHopDuration);
-                int frame = guest.Queued || entry < 1 ? 0 : Mathf.FloorToInt(battle.Time * (guest.Slow > 0 ? 6 : 10)) + guest.Order;
+                float vault = VaultProgress(guest);
+                view.Airborne = vault > 0 && vault < 1;
+                int frame = guest.Queued || guest.VaultTime >= 0 || entry < 1
+                    ? 0 : Mathf.FloorToInt(battle.Time * (guest.Slow > 0 ? 6 : 10)) + guest.Order;
                 float size = guest.Kind == Neighbor.Mouse ? 40 : guest.Kind == Neighbor.Raccoon ? 65 : 50;
                 view.Show(Art.Enemy(frame), GuestFoot(guest.Lane, guest.Y), size, 0);
                 float emerge = Mathf.SmoothStep(0, 1, entry / .32f);
-                float hop = 22 * 4 * entry * (1 - entry);
                 float stretch = Mathf.Sin(entry * 2 * Mathf.PI) * .18f;
                 float hitSquash = guest.HitPulse > 0 ? Mathf.Sin(guest.HitPulse / .19f * Mathf.PI) * .19f : 0;
                 Vector2 shape = new Vector2(Mathf.Lerp(.55f, 1 - stretch, emerge) * (1 + hitSquash),
                     Mathf.Lerp(.12f, 1 + stretch, emerge) * (1 - hitSquash));
-                view.Pose(Vector2.up * hop, shape);
+                float squash = 0, tilt = 0;
+                if (guest.VaultTime >= 0)
+                {
+                    if (vault <= 0) squash = .28f * Mathf.SmoothStep(0, 1, guest.VaultTime / HoardBattle.VaultCharge);
+                    else if (vault < 1)
+                    {
+                        squash = -.22f * Arc(vault);
+                        tilt = 8 * Mathf.Sin(2 * Mathf.PI * vault);
+                    }
+                    else
+                    {
+                        float recovery = (guest.VaultTime - HoardBattle.VaultCharge - guest.VaultDuration) / HoardBattle.VaultLanding;
+                        squash = .25f * (1 - Mathf.Clamp01(recovery));
+                    }
+                }
+                else if (guest.Biting)
+                    squash = .12f * (.5f + .5f * Mathf.Sin(battle.Time * 32));
+                shape = Vector2.Scale(shape, new Vector2(1 + squash * .7f, 1 - squash));
+                view.Pose(Vector2.up * GuestLift(guest, battle.Time), shape, tilt);
+                DrawJumpShadow(view, Arc(vault), size);
                 view.Health.enabled = false;
                 Color tint = guest.HitPulse > .11f ? Hex(0xFFECCE) :
                     guest.Slow > 0 ? Hex(0x86DBC1) : EnemyTint(guest.Kind);
                 tint.a = emerge;
                 view.Body.color = tint;
             }
-            for (int i = used; i < Guests.Length; i++) Guests[i].gameObject.SetActive(false);
+            for (int i = used; i < Guests.Length; i++) HideGuest(Guests[i]);
 
             int shotIndex = 0;
             foreach (Shot shot in battle.Shots)
@@ -378,9 +433,10 @@ namespace HamsterHoard
                 Image icon = Shots[shotIndex++];
                 icon.gameObject.SetActive(true);
                 SetSprite(icon, Art.Family(shot.Kind).Snack);
-                float progress = Mathf.Clamp01(shot.Traveled / Mathf.Max(.05f, shot.LaunchDistance));
+                float remaining = Vector2.Distance(new Vector2(shot.X, shot.Y), new Vector2(shot.Target.Lane, shot.Target.Y));
+                float progress = Mathf.Clamp01(shot.Traveled / Mathf.Max(.05f, shot.Traveled + remaining));
                 Vector2 position = Center(shot.X, shot.Y);
-                float height = Mathf.Lerp(ShotLift, 15, progress);
+                float height = Mathf.Lerp(ShotLift, 22 + GuestLift(shot.Target, battle.Time), progress);
                 if (shot.Kind == Snack.Cookie) height += Mathf.Sin(progress * Mathf.PI) * 21;
                 icon.rectTransform.anchoredPosition = position + Vector2.up * height;
                 float size = shot.Kind == Snack.Cookie ? 33 : shot.Kind == Snack.Jelly ? 24 : 20;
@@ -405,6 +461,37 @@ namespace HamsterHoard
             SortUnits();
         }
 
+        static float VaultProgress(Guest guest) => guest.VaultTime < 0 ? 0 :
+            Mathf.Clamp01((guest.VaultTime - HoardBattle.VaultCharge) / guest.VaultDuration);
+
+        static float Arc(float progress) => 4 * progress * (1 - progress);
+
+        static float GuestLift(Guest guest, float battleTime) =>
+            22 * Arc(Mathf.Clamp01((battleTime - guest.SpawnedAt) / EntryHopDuration)) + VaultHeight * Arc(VaultProgress(guest));
+
+        void DrawJumpShadow(HoardUnitView view, float height, float size)
+        {
+            if (!view.Airborne)
+            {
+                if (view.JumpShadow) view.JumpShadow.gameObject.SetActive(false);
+                return;
+            }
+            if (!view.JumpShadow)
+            {
+                var shadow = new GameObject("Jump shadow", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                shadow.rectTransform.SetParent(GroundUnits, false);
+                shadow.rectTransform.anchorMin = shadow.rectTransform.anchorMax = new Vector2(0, 1);
+                shadow.sprite = EntryHoles[0].sprite;
+                shadow.raycastTarget = false;
+                view.JumpShadow = shadow;
+            }
+            Image image = view.JumpShadow;
+            image.gameObject.SetActive(true);
+            image.rectTransform.anchoredPosition = view.Foot.anchoredPosition;
+            image.rectTransform.sizeDelta = new Vector2(size * Mathf.Lerp(.55f, .38f, height), 6);
+            image.color = new Color(.12f, .17f, .07f, Mathf.Lerp(.34f, .19f, height) * Mathf.Clamp01(height * 6));
+        }
+
         void SortUnits()
         {
             depthOrder.Clear();
@@ -419,15 +506,23 @@ namespace HamsterHoard
 
         static int CompareDepth(HoardUnitView a, HoardUnitView b)
         {
+            int byAir = a.Airborne.CompareTo(b.Airborne);
+            if (byAir != 0) return byAir;
             int byY = b.Foot.anchoredPosition.y.CompareTo(a.Foot.anchoredPosition.y);
             return byY != 0 ? byY : a.GetInstanceID().CompareTo(b.GetInstanceID());
         }
 
         public void ClearBattle()
         {
-            foreach (HoardUnitView view in Guests) view.gameObject.SetActive(false);
+            foreach (HoardUnitView view in Guests) HideGuest(view);
             foreach (Image image in Shots) image.gameObject.SetActive(false);
             foreach (HoardUnitView piece in Pieces) piece.Health.enabled = false;
+        }
+
+        static void HideGuest(HoardUnitView view)
+        {
+            view.gameObject.SetActive(false);
+            if (view.JumpShadow) view.JumpShadow.gameObject.SetActive(false);
         }
 
         public void Fire(Cell cell, Guest target)
@@ -442,9 +537,13 @@ namespace HamsterHoard
             fireDirection[cell.Index] = direction;
         }
 
-        public void Impact(Snack kind, float x, float y)
+        public void Impact(Snack kind, Guest guest) =>
+            Scatter(kind, GuestFoot(guest.Lane, guest.Y) + Vector2.up * (22 + GuestLift(guest, game.Battle.Time)));
+
+        public void BreakWall(Cell cell) => Scatter(Snack.Walnut, Foot(cell) + Vector2.up * 22);
+
+        void Scatter(Snack kind, Vector2 at)
         {
-            Vector2 at = GuestFoot(x, y) + Vector2.up * 22;
             int amount = kind == Snack.Cookie ? 7 : 3;
             Sprite sprite = Art.Family(kind).Snack;
             for (int i = 0; i < amount; i++)
@@ -491,6 +590,18 @@ namespace HamsterHoard
             for (int i = 0; i < Pieces.Length; i++)
             {
                 HoardUnitView piece = Pieces[i];
+                if (stashStartedAt.HasValue && piece.gameObject.activeSelf && piece.transform.parent == GroundUnits)
+                {
+                    Cell cell = Cell.FromIndex(i);
+                    float age = StashAge(cell);
+                    if (age >= SnackPop && age - delta < SnackPop)
+                    {
+                        Vector2 at = Center(cell.Col, cell.Row) + Vector2.down * 6;
+                        Animate(EntryHoles[cell.Col].sprite, at, at, 28, SnackDive + .06f, 1, .12f, fade: true);
+                    }
+                    PoseStashedSnack(piece, age);
+                    continue;
+                }
                 if (built[i] > 0)
                 {
                     built[i] = Mathf.Max(0, built[i] - delta);

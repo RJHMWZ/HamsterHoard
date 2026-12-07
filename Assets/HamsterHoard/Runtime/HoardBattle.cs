@@ -8,7 +8,9 @@ namespace HamsterHoard
         public int Order, Lane;
         public Neighbor Kind;
         public float Y, SpawnedAt, Health, Slow, SlowUntil, HitPulse;
-        public bool Called, Queued, Leaked;
+        public bool Called, Queued, Biting, Leaked;
+        internal int VaultRow;
+        internal float VaultTime = -1, VaultDuration;
         public bool Alive => Health > 0 && !Leaked;
     }
 
@@ -18,13 +20,16 @@ namespace HamsterHoard
         public Snack Kind;
         public Guest Target;
         public DeviceStats Stats;
-        public float X, Y, LaunchDistance, Traveled, DirectionX, DirectionY;
+        public Cell Source;
+        public float X, Y, Traveled, DirectionX, DirectionY;
     }
 
     public sealed class HoardBattle
     {
         // Y is measured in board rows. Row zero is the top row.
         public const float StartY = HoardBoard.Rows - 1 + 2.2f, GoalY = -.75f;
+        internal const float VaultCharge = .18f, VaultLanding = .09f;
+        const float VaultApproach = .60f, GuestSpacing = .53f;
         const float SummonY = HoardBoard.Rows - 1 - 3.25f;
         readonly HoardBoard board;
         readonly HoardLevel level;
@@ -43,7 +48,7 @@ namespace HamsterHoard
         public bool Complete => Pending == 0 && guests.Count == 0;
         public Action<Guest> ReachedCastle;
         public Action<Cell> WallBroken;
-        public Action<Snack, float, float> Impact;
+        public Action<Snack, Guest> Impact;
         public Action<Cell, Guest> Fired;
         public Func<bool> Interrupted;
         public float Durability(Cell cell) => durability[cell.Index];
@@ -113,40 +118,72 @@ namespace HamsterHoard
             EnemyStats stats = level.Neighbors[(int)guest.Kind];
             guest.HitPulse = Math.Max(0, guest.HitPulse - delta);
             if (Time >= guest.SlowUntil) guest.Slow = 0;
-            float next = guest.Y - stats.Speed * Math.Max(.35f, 1 - guest.Slow) * delta;
             guest.Queued = false;
+            guest.Biting = false;
 
-            if (leader != null && next < leader.Y + .53f)
-            {
-                next = Math.Min(guest.Y, leader.Y + .53f);
-                guest.Queued = leader.Queued || next == guest.Y;
-            }
-            for (int row = HoardBoard.Rows - 1; row >= 0; row--)
-            {
-                var cell = new Cell(row, guest.Lane);
-                float stop = row + .49f;
-                if (durability[cell.Index] <= 0 || guest.Y < stop || next > stop) continue;
-                next = stop;
-                guest.Queued = true;
-                durability[cell.Index] -= stats.Bite * delta;
-                if (durability[cell.Index] <= 0)
-                {
-                    board[cell] = default;
-                    WallBroken?.Invoke(cell);
-                }
-                break;
-            }
-
-            guest.Y = next;
-            if (guest.Kind == Neighbor.Raccoon && !guest.Called && next <= SummonY)
+            float speed = stats.Speed * Math.Max(.35f, 1 - guest.Slow);
+            guest.Y = guest.VaultTime >= 0 ? AdvanceVault(guest, delta) : Walk(guest, leader, speed, stats.Bite, delta);
+            if (guest.Kind == Neighbor.Raccoon && !guest.Called && guest.Y <= SummonY)
             {
                 guest.Called = true;
                 if (guest.Lane > 0) pending.Add(new Arrival(Time + .35f, guest.Lane - 1, Neighbor.Mouse, 1, 0));
                 if (guest.Lane + 1 < HoardBoard.Cols) pending.Add(new Arrival(Time + .6f, guest.Lane + 1, Neighbor.Mouse, 1, 0));
             }
-            if (next > GoalY) return;
+            if (guest.Y > GoalY) return;
             guest.Leaked = true;
             ReachedCastle?.Invoke(guest);
+        }
+
+        float Walk(Guest guest, Guest leader, float speed, float bite, float delta)
+        {
+            float next = guest.Y - speed * delta;
+            if (leader != null && next < leader.Y + GuestSpacing)
+            {
+                next = Math.Min(guest.Y, leader.Y + GuestSpacing);
+                guest.Queued = leader.Queued || next == guest.Y;
+            }
+            for (int row = HoardBoard.Rows - 1; row >= 0; row--)
+            {
+                var cell = new Cell(row, guest.Lane);
+                Tile tile = board[cell];
+                if (tile.Level == 0) continue;
+                bool wall = tile.Kind == Snack.Walnut;
+                if (wall && durability[cell.Index] <= 0) continue;
+                float stop = row + (wall ? .49f : VaultApproach);
+                if (guest.Y < stop || next > stop) continue;
+                guest.Queued = true;
+                if (wall)
+                {
+                    guest.Biting = true;
+                    durability[cell.Index] -= bite * delta;
+                    if (durability[cell.Index] <= 0)
+                    {
+                        board[cell] = default;
+                        WallBroken?.Invoke(cell);
+                    }
+                }
+                // Wait for room to land so a queued guest can finish its jump uninterrupted.
+                else if (leader == null || leader.Y + GuestSpacing <= VaultEnd(row))
+                {
+                    guest.VaultRow = row;
+                    guest.VaultTime = 0;
+                    guest.VaultDuration = Math.Max(.32f, Math.Min(.57f, .42f / speed));
+                }
+                return stop;
+            }
+            return next;
+        }
+
+        static float VaultEnd(int row) => row - 1 + VaultApproach;
+
+        static float AdvanceVault(Guest guest, float delta)
+        {
+            guest.VaultTime += delta;
+            float flight = (guest.VaultTime - VaultCharge) / guest.VaultDuration;
+            guest.Queued = flight <= 0 || flight >= 1;
+            if (flight <= 0) return guest.Y;
+            if (guest.VaultTime >= VaultCharge + guest.VaultDuration + VaultLanding) guest.VaultTime = -1;
+            return VaultEnd(guest.VaultRow) + (1 - Math.Min(1, flight));
         }
 
         void FireDevices(float delta)
@@ -196,9 +233,9 @@ namespace HamsterHoard
             float directionX = distance > 0 ? dx / distance : 0;
             float directionY = distance > 0 ? dy / distance : 1;
             float offset = Math.Min(Shot.MuzzleOffset, distance);
-            shots.Add(new Shot { Kind = kind, Stats = stats, Target = target,
+            shots.Add(new Shot { Kind = kind, Stats = stats, Target = target, Source = cell,
                 X = cell.Col + directionX * offset, Y = cell.Row + directionY * offset,
-                DirectionX = directionX, DirectionY = directionY, LaunchDistance = distance - offset });
+                DirectionX = directionX, DirectionY = directionY, Traveled = offset });
             Fired?.Invoke(cell, target);
         }
 
@@ -229,7 +266,7 @@ namespace HamsterHoard
                     if (x * x + y * y <= shot.Stats.Splash * shot.Stats.Splash) Hit(guest, shot.Stats);
                 }
             }
-            Impact?.Invoke(shot.Kind, target.Lane, target.Y);
+            Impact?.Invoke(shot.Kind, target);
             return true;
         }
 
