@@ -84,13 +84,19 @@ namespace HamsterHoard
             foreach (var corner in new[] { new Cell(0, 0), new Cell(0, 7), new Cell(7, 0), new Cell(7, 7) })
             {
                 Restart();
-                Tap(corner);
-                Require(game.Selected.HasValue && game.Selected.Value.Equals(corner), $"Select corner {corner.Row},{corner.Col}");
                 var across = new Cell(corner.Row, corner.Col == 0 ? 1 : 6);
                 var adjacent = game.Board.CanSwap(corner, across) ? across : new Cell(corner.Row == 0 ? 1 : 6, corner.Col);
+                Tile original = game.Board[corner];
                 Tile before = game.Board[adjacent];
+                int swaps = game.Swaps;
+                Tap(corner);
+                Tap(adjacent);
+                Require(game.Phase == HoardPhase.Prepare && game.Swaps == swaps &&
+                    game.Board[corner].Equals(original) && game.Board[adjacent].Equals(before), "Adjacent taps leave the board alone");
+                RequirePlainBoard();
                 Drag(corner, adjacent);
                 Require(game.Phase == HoardPhase.Resolve && game.Board[corner].Equals(before), $"Swap corner {corner.Row},{corner.Col}");
+                RequirePlainBoard();
             }
             Restart();
             game.View.Pause.onClick.Invoke();
@@ -100,12 +106,17 @@ namespace HamsterHoard
             Require(game.View.Swaps.text == moves.ToString() && HeartsMatchHealth(), "HUD shows moves and five full hearts");
             Drag(HoardBoard.GuideSource, HoardBoard.GuideTarget);
             float limit = Time.realtimeSinceStartup + 4;
-            while (game.Guide == 1 && Time.realtimeSinceStartup < limit) yield return null;
+            while (game.Guide == 1 && Time.realtimeSinceStartup < limit)
+            {
+                RequirePlainBoard();
+                yield return null;
+            }
             Require(game.Guide == 2 && game.Swaps == moves - 1 && game.Board[HoardBoard.GuideTarget].Equals(new Tile(Snack.Seed, 1)),
                 "Screen-coordinate drag merged into a working seed device");
             Require(game.View.Swaps.text == game.Swaps.ToString(), "Move counter updates after swapping");
             Require(game.View.Pieces[HoardBoard.GuideTarget.Index].Body.sprite.name == "Tower_Seed_Lv01_Slingshot",
                 "Merged device displays the level-one sprite");
+            RequirePlainBoard();
             Drag(HoardBoard.GuideTarget, HoardBoard.GuideMove);
             limit = Time.realtimeSinceStartup + 4;
             while (game.Guide == 2 && Time.realtimeSinceStartup < limit) yield return null;
@@ -116,8 +127,9 @@ namespace HamsterHoard
 
             IEnumerator planning = SpendMoves();
             while (planning.MoveNext()) yield return planning.Current;
-            Require(game.Guide == 0 && !game.View.Cells[0].Tint.enabled && game.View.Swaps.text == "0",
+            Require(game.Guide == 0 && game.View.Swaps.text == "0",
                 "Battle starts after the last swap and closes the tutorial");
+            RequirePlainBoard();
             bool firstFired = false;
             var firstBattle = game.Battle;
             firstBattle.Fired += _ => firstFired = true;
@@ -318,6 +330,12 @@ namespace HamsterHoard
         void Tap(Cell at) => Gesture(at, at, -1);
         void Drag(Cell from, Cell to) => Gesture(from, to, 1);
 
+        void RequirePlainBoard()
+        {
+            foreach (HoardCellMarker cell in game.View.Cells)
+                Require(!cell.Tint.enabled && !cell.Outline.enabled, "Board cells keep their original colors");
+        }
+
         void Gesture(Cell from, Cell to, int pointer)
         {
             var data = new PointerEventData(EventSystem.current) { pointerId = pointer, button = PointerEventData.InputButton.Left };
@@ -327,7 +345,6 @@ namespace HamsterHoard
             Require(hits.Count > 0 && hits[0].gameObject == game.Pointer.gameObject, "Input raycast on correct visual cell");
             ExecuteEvents.Execute(game.Pointer.gameObject, data, ExecuteEvents.pointerDownHandler);
             data.position = ScreenPoint(to);
-            ExecuteEvents.Execute(game.Pointer.gameObject, data, ExecuteEvents.dragHandler);
             ExecuteEvents.Execute(game.Pointer.gameObject, data, ExecuteEvents.pointerUpHandler);
         }
 

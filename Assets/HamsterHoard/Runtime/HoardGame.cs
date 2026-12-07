@@ -22,7 +22,6 @@ namespace HamsterHoard
         public int CastleHealth { get; private set; }
         public int Swaps { get; private set; }
         public int Guide { get; private set; }
-        public Cell? Selected { get; private set; }
         public Perk[] Hand { get; private set; }
         public bool CanInteract => Phase == HoardPhase.Prepare && !Paused && Swaps > 0;
         public Wave Wave => Level.Waves[WaveIndex];
@@ -73,11 +72,7 @@ namespace HamsterHoard
 
         void OnApplicationFocus(bool focused)
         {
-            if (!focused && Pointer)
-            {
-                Pointer.ResetGesture();
-                ShowDrag(null, null);
-            }
+            if (!focused && Pointer) Pointer.ResetGesture();
         }
 
         public void Restart(bool guide)
@@ -96,7 +91,7 @@ namespace HamsterHoard
             cardRandom = new System.Random(Level.Seed ^ 0x6A4C19F1);
             Guide = guide ? 1 : 0;
             Phase = HoardPhase.Prepare;
-            ClearInteraction();
+            Pointer.ResetGesture();
             View.ResetView();
             Refresh();
         }
@@ -115,35 +110,16 @@ namespace HamsterHoard
             PlayerPrefs.Save();
         }
 
-        public void Tap(Cell cell)
-        {
-            if (!CanInteract || !cell.Valid) return;
-            if (Selected.HasValue && Selected.Value.Equals(cell)) Selected = null;
-            else if (Selected.HasValue && Selected.Value.NextTo(cell)) { Swap(Selected.Value, cell); return; }
-            else Selected = cell;
-            Refresh();
-        }
-
-        public void ShowDrag(Cell? source, Cell? target)
-        {
-            if (CanInteract) View.ShowHighlights(this, source, target);
-        }
-
         public void Swap(Cell source, Cell target)
         {
             if (!CanInteract || !Board.CanSwap(source, target)) return;
             if (Guide == 1 && !(source.Equals(HoardBoard.GuideSource) && target.Equals(HoardBoard.GuideTarget)) ||
-                Guide == 2 && !(source.Equals(HoardBoard.GuideTarget) && target.Equals(HoardBoard.GuideMove)))
-            {
-                Selected = null;
-                Refresh();
-                return;
-            }
+                Guide == 2 && !(source.Equals(HoardBoard.GuideTarget) && target.Equals(HoardBoard.GuideMove))) return;
             Tile oldSource = Board[source], oldTarget = Board[target];
             Board.TrySwap(source, target);
             Swaps--;
             Phase = HoardPhase.Resolve;
-            ClearInteraction();
+            Pointer.ResetGesture();
             Refresh(false);
             sequence = ResolveSwap(source, target, oldSource, oldTarget);
             sequence.MoveNext();
@@ -188,17 +164,11 @@ namespace HamsterHoard
             }
         }
 
-        void ClearInteraction()
-        {
-            Selected = null;
-            Pointer.ResetGesture();
-        }
-
         void BeginBattle()
         {
             if (Guide > 0) { Guide = 0; StoreGuide(); }
             Phase = HoardPhase.Battle;
-            ClearInteraction();
+            Pointer.ResetGesture();
             Battle = new HoardBattle(Board, Level, Perks, Wave);
             Battle.Fired = View.Fire;
             Battle.Impact = View.Impact;
@@ -291,7 +261,6 @@ namespace HamsterHoard
         {
             if (board) View.DrawBoard(Board);
             View.DrawHud(this);
-            View.ShowHighlights(this);
         }
     }
 }

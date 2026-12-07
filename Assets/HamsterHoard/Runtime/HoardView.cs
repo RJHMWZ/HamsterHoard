@@ -29,9 +29,7 @@ namespace HamsterHoard
         const float TerrainHeight = .38f;
         const float SnackPop = .15f, SnackDive = .21f, VaultHeight = 52;
         internal const float EntryHopDuration = .40f;
-        static readonly Color Rose = Hex(0xAB4A50);
         static readonly Color EmptyHeartTint = new Color32(138, 172, 192, 105);
-        static readonly Color JellyGround = new Color(.94f, .35f, .64f, .25f);
         static readonly Color[] SnackColors = { Color.white, Hex(0xAD7A50), Hex(0xC07746), Hex(0x83DDB4),
             Hex(0xAE7752), Hex(0xE4A44B) };
         static readonly string[] PerkNames = { "再囤一口", "巨型瓜子", "曲奇碎一地", "超黏果冻", "双层核桃壳", "私房零食" };
@@ -192,42 +190,6 @@ namespace HamsterHoard
             piece.Pose(new Vector2(0, lift + centerOffset), scale, turn * (12 * bounce + 155 * dive));
         }
 
-        public void ShowHighlights(HoardGame state, Cell? source = null, Cell? target = null)
-        {
-            Cell? selected = source ?? state.Selected;
-            Tile item = selected.HasValue ? state.Board[selected.Value] : default;
-            DeviceStats stats = item.Level > 0 ? state.Level.Stats(item, state.Perks) : default;
-            for (int i = 0; i < Cells.Length; i++)
-            {
-                Cell cell = Cell.FromIndex(i);
-                HoardCellMarker mark = Cells[i];
-                bool terrain = IsTerrain(state.Board[cell]);
-                mark.Tint.color = terrain ? JellyGround : new Color(1, 1, .85f, (cell.Row + cell.Col) % 2 == 0 ? .075f : .025f);
-                mark.Tint.enabled = state.CanInteract || terrain;
-                Color outline = Color.clear;
-                if (state.CanInteract)
-                {
-                    // Sample the incoming half of each square to show the horizontal launch row.
-                    if (selected.HasValue && HoardBattle.InFireZone(item.Kind, selected.Value, cell.Col,
-                        cell.Row + (item.Kind == Snack.Cookie ? Mathf.Min(.25f, stats.AimDepth * .5f) : 0), stats))
-                        mark.Tint.color = new Color(.15f, .57f, .46f, .24f);
-                    if (state.Guide == 1 || state.Guide == 2)
-                    {
-                        Cell start = state.Guide == 1 ? HoardBoard.GuideSource : HoardBoard.GuideTarget;
-                        Cell end = state.Guide == 1 ? HoardBoard.GuideTarget : HoardBoard.GuideMove;
-                        if (start.Equals(cell)) outline = Hex(0xC68235);
-                        if (end.Equals(cell)) outline = Hex(0x417A65);
-                    }
-                    if (selected.HasValue && selected.Value.Equals(cell)) outline = Hex(0xCE7F35);
-                    if (target.HasValue && source.HasValue && target.Value.Equals(cell) && !source.Value.Equals(cell))
-                        outline = state.Board.CanSwap(source.Value, cell) ? Hex(0x39735E) : Rose;
-                }
-                mark.Outline.enabled = outline.a > 0;
-                outline.a *= .34f;
-                mark.Outline.color = outline;
-            }
-        }
-
         public void DrawHud(HoardGame state)
         {
             bool home = state.Phase == HoardPhase.Home;
@@ -238,7 +200,7 @@ namespace HamsterHoard
             Swaps.text = state.Swaps.ToString();
             for (int lane = 0; lane < EntryHoles.Length; lane++)
                 EntryHoles[lane].color = Color.white;
-            if (state.Phase == HoardPhase.Prepare)
+            if (state.Phase == HoardPhase.Prepare || state.Phase == HoardPhase.Resolve)
             {
                 foreach (Image hole in EntryHoles) hole.color = new Color(1, 1, 1, .32f);
                 foreach (Arrival arrival in state.Wave.Arrivals)
@@ -292,24 +254,13 @@ namespace HamsterHoard
                     position = new Vector2(at.x + 34, at.y - 25);
                     TipArrow.enabled = true;
                     TipArrow.rectTransform.anchoredPosition = at + new Vector2(0, 36);
-                    text = state.Guide == 1 ? "把瓜子向上换，造连发器" : "把连发器挪到右边一格";
+                    text = state.Guide == 1 ? "把瓜子向上拖，造连发器" : "把连发器向右拖一格";
                 }
             }
             else if (state.CanInteract)
             {
                 position = new Vector2(164, -(BoardY + BoardHeight + 12));
                 text = "敌人会从亮起的洞口出现";
-                Tile item = state.Selected.HasValue ? state.Board[state.Selected.Value] : default;
-                if (item.Level > 0)
-                {
-                    switch (item.Kind)
-                    {
-                        case Snack.Seed: text = "瓜子向入口直射"; break;
-                        case Snack.Cookie: text = "曲奇向左右投掷，落点溅射"; break;
-                        case Snack.Jelly: text = "果冻让踩过的敌人减速"; break;
-                        case Snack.Walnut: text = "核桃暂时挡住敌人"; break;
-                    }
-                }
             }
             TipBox.gameObject.SetActive(text != null);
             if (text == null) return;

@@ -3,8 +3,7 @@ using UnityEngine.EventSystems;
 
 namespace HamsterHoard
 {
-    public class HoardPointer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
-        IInitializePotentialDragHandler, IDragHandler
+    public class HoardPointer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
         public HoardGame Game;
         RectTransform area;
@@ -26,25 +25,14 @@ namespace HamsterHoard
             owner = input.pointerId;
         }
 
-        public void OnInitializePotentialDrag(PointerEventData input) => input.useDragThreshold = false;
-
-        public void OnDrag(PointerEventData input)
-        {
-            if (owner != input.pointerId || !Local(input, out Vector2 local)) return;
-            Cell dragTarget = Destination(local);
-            Game.ShowDrag(source, dragTarget);
-        }
-
         public void OnPointerUp(PointerEventData input)
         {
             if (owner != input.pointerId) return;
             owner = null;
-            Game.ShowDrag(null, null);
             if (!Game.CanInteract || Canceled(input.pointerId) || !Local(input, out Vector2 local)) return;
             Cell target = Destination(local);
-            if (!At(local).Valid || !target.Valid) return;
-            if (source.Equals(target)) Game.Tap(source);
-            else Game.Swap(source, target);
+            if (!At(local).Valid || !target.Valid || source.Equals(target)) return;
+            Game.Swap(source, target);
         }
 
         static bool Canceled(int pointerId)

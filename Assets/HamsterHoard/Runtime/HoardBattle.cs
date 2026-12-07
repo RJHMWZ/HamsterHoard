@@ -223,7 +223,7 @@ namespace HamsterHoard
             }
         }
 
-        internal static bool InFireZone(Snack kind, Cell source, int lane, float y, DeviceStats stats)
+        static bool InFireZone(Snack kind, Cell source, int lane, float y, DeviceStats stats)
         {
             float ahead = y - source.Row;
             if (ahead <= 0) return false;
