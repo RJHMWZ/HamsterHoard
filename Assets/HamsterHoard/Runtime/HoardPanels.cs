@@ -42,7 +42,7 @@ namespace HamsterHoard
         readonly Image[] collectionIcons = new Image[DeviceNames.Length], collectionSurfaces = new Image[DeviceNames.Length];
         readonly Text[] collectionStates = new Text[DeviceNames.Length], perkTitles = new Text[3], perkNotes = new Text[3];
         readonly Image[] perkIcons = new Image[3];
-        readonly Button pauseCatalogue, deploy;
+        readonly Button pauseCatalogue;
         int selectedDevice = -1;
 
         internal readonly Button Continue, Restart, OpenCatalogue, CloseCatalogue;
@@ -63,7 +63,6 @@ namespace HamsterHoard
             view.Enter.GetComponentInChildren<Text>(true).color = Paper;
             Action(view.Home.transform, "道具图鉴", new Rect(133, 735, 334, 42), Sage, game.ToggleCodex, 19);
             OpenCatalogue = Action(view.Hud.transform, "图鉴", new Rect(103, 45, 70, 44), Linen, game.ToggleCodex, 19);
-            deploy = Action(view.Hud.transform, "开始战斗", new Rect(209, 942, 182, 48), Forest, game.Deploy);
 
             overlay = Place(view.Stage, "Game panels", new Rect(0, 0, Width, Height));
             // The dimmer extends past the safe-area canvas, while the panels stay within it.
@@ -132,7 +131,6 @@ namespace HamsterHoard
 
         internal void Draw(HoardGame state)
         {
-            deploy.gameObject.SetActive(state.CanDeploy);
             bool over = state.Phase == HoardPhase.Won || state.Phase == HoardPhase.Lost;
             bool showMenu = !state.CodexOpen && (state.Paused || over);
             bool showPerks = !state.CodexOpen && !state.Paused && state.Phase == HoardPhase.Perk;

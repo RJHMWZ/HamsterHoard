@@ -26,10 +26,10 @@ namespace HamsterHoard
         public int Guide { get; private set; }
         public Perk[] Hand { get; private set; }
         internal bool CanUseBoard => Phase == HoardPhase.Prepare && !Paused && !CodexOpen;
-        internal bool CanDeploy => CanUseBoard && Swaps == 0;
         public bool CanInteract => CanUseBoard && Swaps > 0;
         public Wave Wave => Level.Waves[WaveIndex];
         System.Random cardRandom;
+        int pendingChestMoves;
         readonly int[] unlockedLevels = new int[(int)Snack.SwapBox];
 
         IEnumerator sequence;
@@ -93,6 +93,7 @@ namespace HamsterHoard
             CodexOpen = false;
 
             WaveIndex = 0;
+            pendingChestMoves = 0;
             Swaps = Level.BaseSwaps;
             CastleHealth = CastleMaxHealth;
             Perks = new PerkSet();
@@ -145,15 +146,17 @@ namespace HamsterHoard
             if (moves == 0) return;
             Board[cell] = default;
             List<Cell> filled = Board.Refill(true);
-            Swaps += moves;
+            pendingChestMoves += moves;
             View.AnimateChestOpen(cell, tile);
             Refresh();
             View.AnimateProducts(null, filled);
         }
 
-        internal void Deploy()
+        internal void ReceiveChestMoves(int moves)
         {
-            if (CanDeploy) BeginBattle();
+            pendingChestMoves -= moves;
+            Swaps += moves;
+            Refresh(false);
         }
 
         public void Swap(Cell source, Cell target)
@@ -181,7 +184,7 @@ namespace HamsterHoard
             while (settle.MoveNext()) yield return null;
             if (Guide == 1 || Guide == 2) Guide++;
             Phase = HoardPhase.Prepare;
-            if (Swaps == 0 && !Board.HasRewardChest()) BeginBattle();
+            if (Swaps == 0 && pendingChestMoves == 0) BeginBattle();
             else Refresh();
         }
 

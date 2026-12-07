@@ -20,6 +20,7 @@ namespace HamsterHoard
         static readonly float[] RowCenters = { 80.5f, 214, 344.5f, 473.5f, 604, 733, 860, 978.5f };
         const float SnackSize = 45, DeviceSize = 62, ShotLift = 32;
         const float SnackPop = .15f, SnackDive = .21f, VaultHeight = 52;
+        const float RewardFlightTime = .52f, RewardSpacing = .145f, CountPulseTime = .19f;
         internal const float EntryHopDuration = .40f;
         static readonly Color EmptyHeartTint = new Color32(138, 172, 192, 105);
         static readonly Color[] SnackColors = { Color.white, Hex(0xAD7A50), Hex(0xC07746), Hex(0x83DDB4),
@@ -44,6 +45,8 @@ namespace HamsterHoard
 
         readonly List<HoardUnitView> depthOrder = new List<HoardUnitView>();
         readonly List<Effect> effects = new List<Effect>();
+        readonly List<ChestReward> chestRewards = new List<ChestReward>();
+        readonly List<Image> rewardIcons = new List<Image>();
         readonly float[] bounce = new float[HoardBoard.Count];
         readonly float[] built = new float[HoardBoard.Count];
         readonly float[] recoil = new float[HoardBoard.Count];
@@ -54,8 +57,12 @@ namespace HamsterHoard
         Rect previousSafe;
         HoardGame game;
         Vector2 hamsterRest, castleRest;
+        Vector3 swapsRestScale;
+        int swapsRestFontSize;
         float hugUntil;
+        float nextRewardLaunch, countPulseAt = -CountPulseTime;
         float? stashStartedAt;
+        RectTransform rewardLayer;
 
         sealed class Effect
         {
@@ -63,6 +70,14 @@ namespace HamsterHoard
             public Vector2 From, To;
             public float Start, Duration, ScaleFrom, ScaleTo, Spin;
             public bool Fade;
+        }
+
+        sealed class ChestReward
+        {
+            public Image Icon;
+            public Vector2 From;
+            public float LaunchAt;
+            public int Moves;
         }
 
         public static Color Hex(int value) => new Color32((byte)(value >> 16), (byte)(value >> 8), (byte)value, 255);
@@ -77,6 +92,7 @@ namespace HamsterHoard
             Pause.onClick.AddListener(game.TogglePause);
             Skip.onClick.AddListener(game.SkipGuide);
             Overlay.SetActive(false);
+            SetUpChestRewards();
             Panels = new HoardPanels(this, game);
             FitSafeArea();
         }
@@ -115,6 +131,11 @@ namespace HamsterHoard
             Castle.color = Color.white;
             SetSprite(Hamster, Art.Hamster);
             effects.Clear();
+            chestRewards.Clear();
+            nextRewardLaunch = 0;
+            countPulseAt = -CountPulseTime;
+            Swaps.rectTransform.localScale = swapsRestScale;
+            foreach (Image icon in rewardIcons) icon.gameObject.SetActive(false);
             Array.Clear(bounce, 0, bounce.Length);
             Array.Clear(built, 0, built.Length);
             Array.Clear(recoil, 0, recoil.Length);
@@ -168,7 +189,90 @@ namespace HamsterHoard
         public void AnimateChestOpen(Cell cell, Tile tile)
         {
             Vector2 at = Center(cell.Col, cell.Row);
-            Animate(Art.Tile(tile), at, at + Vector2.up * 30, SnackSize, .32f, 1, 1.2f, fade: true);
+            Animate(Art.Tile(tile), at, at + Vector2.up * 13, SnackSize, .25f, 1, .93f, fade: true);
+
+            int count = tile.Level == Tile.MaxLevel ? 7 : 2 * tile.Level;
+            int movesPerIcon = tile.ChestMoves / count;
+            nextRewardLaunch = Mathf.Max(Clock + .08f, nextRewardLaunch);
+            for (int i = 0; i < count; i++)
+            {
+                chestRewards.Add(new ChestReward
+                {
+                    From = at + new Vector2((i % 3 - 1) * 7, 8 + i % 2 * 5),
+                    LaunchAt = nextRewardLaunch,
+                    Moves = movesPerIcon
+                });
+                nextRewardLaunch += RewardSpacing;
+            }
+        }
+
+        void SetUpChestRewards()
+        {
+            rewardLayer = new GameObject("Chest rewards", typeof(RectTransform)).GetComponent<RectTransform>();
+            rewardLayer.SetParent(Stage, false);
+            rewardLayer.anchorMin = rewardLayer.anchorMax = rewardLayer.pivot = new Vector2(0, 1);
+            rewardLayer.anchoredPosition = rewardLayer.sizeDelta = Vector2.zero;
+
+            RectTransform digits = Swaps.rectTransform;
+            Vector3 center = digits.TransformPoint(digits.rect.center);
+            digits.pivot = Vector2.one * .5f;
+            digits.position = center;
+            swapsRestScale = digits.localScale;
+            swapsRestFontSize = Swaps.fontSize;
+        }
+
+        void TickChestRewards()
+        {
+            while (chestRewards.Count > 0 && Clock >= chestRewards[0].LaunchAt + RewardFlightTime)
+            {
+                ChestReward reward = chestRewards[0];
+                if (reward.Icon) reward.Icon.gameObject.SetActive(false);
+                chestRewards.RemoveAt(0);
+                countPulseAt = Clock;
+                game.ReceiveChestMoves(reward.Moves);
+            }
+
+            if (chestRewards.Count > 0)
+            {
+                Vector2 finish = rewardLayer.InverseTransformPoint(Swaps.rectTransform.position);
+                foreach (ChestReward reward in chestRewards)
+                {
+                    if (Clock < reward.LaunchAt) break;
+                    if (!reward.Icon) reward.Icon = TakeRewardIcon();
+                    float t = Mathf.Clamp01((Clock - reward.LaunchAt) / RewardFlightTime);
+                    float travel = t * t * (2 - t);
+                    Vector2 arc = new Vector2(-Mathf.Clamp((reward.From.x + 100) * .13f, 32, 74), 38);
+                    RectTransform icon = reward.Icon.rectTransform;
+                    icon.anchoredPosition = Vector2.LerpUnclamped(reward.From, finish, travel) + 4 * travel * (1 - travel) * arc;
+                    float size = Mathf.Lerp(22 + reward.Moves, 12, travel);
+                    icon.sizeDelta = Vector2.one * size;
+                    icon.localEulerAngles = Vector3.forward * Mathf.Lerp(-24, 110, travel);
+                }
+            }
+
+            float settle = 1 - Mathf.Clamp01((Clock - countPulseAt) / CountPulseTime);
+            Swaps.rectTransform.localScale = swapsRestScale * (1 + .18f * settle * settle);
+        }
+
+        Image TakeRewardIcon()
+        {
+            foreach (Image icon in rewardIcons)
+            {
+                if (icon.gameObject.activeSelf) continue;
+                icon.gameObject.SetActive(true);
+                return icon;
+            }
+            var image = new GameObject("Reward cookie", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            image.rectTransform.SetParent(rewardLayer, false);
+            image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0, 1);
+            image.sprite = Art.Cookie.Snack;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            var shadow = image.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(.22f, .14f, .08f, .30f);
+            shadow.effectDistance = new Vector2(0, -2);
+            rewardIcons.Add(image);
+            return image;
         }
 
         public void RevealSnacks(HoardBoard board)
@@ -206,7 +310,7 @@ namespace HamsterHoard
             Hud.SetActive(!home);
             for (int i = 0; i < Hearts.Length; i++)
                 Hearts[i].color = i < state.CastleHealth ? Color.white : EmptyHeartTint;
-            Swaps.text = state.Swaps.ToString();
+            DrawMoveCount(state.Swaps);
             for (int lane = 0; lane < EntryHoles.Length; lane++)
                 EntryHoles[lane].color = Color.white;
             if (state.Phase == HoardPhase.Prepare || state.Phase == HoardPhase.Resolve)
@@ -221,17 +325,24 @@ namespace HamsterHoard
             Panels.Draw(state);
         }
 
+        void DrawMoveCount(int moves)
+        {
+            string count = moves.ToString();
+            if (Swaps.text == count) return;
+            Swaps.text = count;
+            Swaps.fontSize = swapsRestFontSize;
+            float width = Swaps.preferredWidth;
+            float available = Swaps.rectTransform.rect.width;
+            if (available > 0 && width > available)
+                Swaps.fontSize = Mathf.Max(1, Mathf.FloorToInt(swapsRestFontSize * available / width));
+        }
+
         void ShowTip(HoardGame state)
         {
             string text = null;
             Vector2 position = new Vector2(64, -988);
             TipArrow.enabled = false;
-            if (state.CanDeploy)
-            {
-                position = new Vector2(164, -(BoardY + BoardHeight + 7));
-                text = "轻点宝箱可以领取步数";
-            }
-            else if (state.CanInteract && state.Guide > 0)
+            if (state.CanInteract && state.Guide > 0)
             {
                 if (state.Guide == 3)
                 {
@@ -526,6 +637,7 @@ namespace HamsterHoard
         public void TickEffects(float delta)
         {
             Clock += delta;
+            TickChestRewards();
             for (int i = effects.Count - 1; i >= 0; i--)
             {
                 Effect fx = effects[i];

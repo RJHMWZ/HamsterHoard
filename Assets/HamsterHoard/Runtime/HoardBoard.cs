@@ -170,13 +170,6 @@ namespace HamsterHoard
             }
         }
 
-        internal bool HasRewardChest()
-        {
-            for (int i = 0; i < Count; i++)
-                if (this[Cell.FromIndex(i)].ChestMoves > 0) return true;
-            return false;
-        }
-
         public List<Cell> Refill(bool constrained)
         {
             var filled = new List<Cell>();

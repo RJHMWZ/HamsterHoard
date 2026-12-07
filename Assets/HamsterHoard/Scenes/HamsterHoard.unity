@@ -28721,8 +28721,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 83336970}
   - {fileID: 2026307587}
+  - {fileID: 83336970}
   m_Father: {fileID: 1767191205}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
@@ -34091,19 +34091,6 @@ MonoBehaviour:
   - {fileID: 465481253}
   - {fileID: 1828179797}
   - {fileID: 924974660}
-  Cards:
-  - Button: {fileID: 1120100986}
-    Icon: {fileID: 1823510769}
-    Title: {fileID: 1464416909}
-    Detail: {fileID: 1277594800}
-  - Button: {fileID: 1360064967}
-    Icon: {fileID: 1664027516}
-    Title: {fileID: 1175151623}
-    Detail: {fileID: 1268068040}
-  - Button: {fileID: 1672903429}
-    Icon: {fileID: 189847651}
-    Title: {fileID: 1792559731}
-    Detail: {fileID: 270367979}
   Hamster: {fileID: 2026307588}
   FieldMat: {fileID: 49956602}
   EntryHoles:
@@ -34286,21 +34273,14 @@ MonoBehaviour:
   - {fileID: 1199801365}
   Swaps: {fileID: 1799635410}
   TipLabel: {fileID: 960065953}
-  ModalTitle: {fileID: 1212685892}
-  ModalBody: {fileID: 874467672}
   Home: {fileID: 2006710853}
   Hud: {fileID: 2125094446}
   Overlay: {fileID: 359205906}
-  CardPanel: {fileID: 1556121033}
-  MenuPanel: {fileID: 1101683656}
   TipBox: {fileID: 275395072}
   TipArrow: {fileID: 1916516495}
   Enter: {fileID: 4952284}
   Pause: {fileID: 183373294}
   Skip: {fileID: 1696374500}
-  Continue: {fileID: 27008703}
-  Restart: {fileID: 879534431}
-  Replay: {fileID: 2125702630}
 --- !u!114 &1903150441
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -36904,7 +36884,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 250, y: -107}
+  m_AnchoredPosition: {x: 239, y: -137}
   m_SizeDelta: {x: 100, y: 101}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &2026307588

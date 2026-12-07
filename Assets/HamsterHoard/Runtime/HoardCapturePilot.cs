@@ -292,11 +292,9 @@ namespace HamsterHoard
                     "Spending a move locks the board until the swap settles");
                 float limit = Time.realtimeSinceStartup + 5;
                 while (game.Phase == HoardPhase.Resolve && Time.realtimeSinceStartup < limit) yield return null;
-                bool autoDeploy = remaining == 1 && !game.Board.HasRewardChest();
-                Require(game.Phase == (autoDeploy ? HoardPhase.Battle : HoardPhase.Prepare),
-                    "The final move settles before battle or chest redemption");
+                Require(game.Phase == (remaining == 1 ? HoardPhase.Battle : HoardPhase.Prepare),
+                    "The final move settles before battle starts automatically");
             }
-            if (game.CanDeploy) game.Deploy();
         }
 
         (Cell, Cell) FindQuietSwap()
