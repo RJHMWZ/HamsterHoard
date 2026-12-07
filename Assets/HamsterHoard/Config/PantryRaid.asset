@@ -16,7 +16,7 @@ MonoBehaviour:
   BaseSwaps: 4
   OpeningDevices:
   - Row: 2
-    Column: 3
+    Column: 4
     Kind: 2
     Level: 1
   - Row: 5
@@ -30,7 +30,7 @@ MonoBehaviour:
       Lane: 3
       Kind: 0
       Count: 3
-      Interval: 1.35
+      Interval: 1.65
   - Name: "\u4E24\u8FB9\u90FD\u6709\u4EBA"
     Arrivals:
     - Time: 0.35
@@ -141,116 +141,120 @@ MonoBehaviour:
       Count: 2
       Interval: 0.85
   Neighbors:
-  - Health: 13
-    Speed: 0.98
+  - Health: 26
+    Speed: 1.08
+    Bite: 5.5
+    SlowResistance: 0
+  - Health: 22
+    Speed: 1.6
     Bite: 4.5
-  - Health: 10
-    Speed: 1.75
-    Bite: 3.8
-  - Health: 44
-    Speed: 0.64
+    SlowResistance: 0.1
+  - Health: 66
+    Speed: 0.72
     Bite: 9
-  - Health: 190
-    Speed: 0.51
-    Bite: 18
+    SlowResistance: 0.25
+  - Health: 230
+    Speed: 0.6
+    Bite: 16
+    SlowResistance: 0.4
   Devices:
   - Levels:
-    - Damage: 4.8
-      Interval: 0.44
-      Range: 3.05
+    - Damage: 5
+      Interval: 0.54
+      Range: 4.15
       Splash: 0
       Slow: 0
-      Duration: 0
+      AimDepth: 0
       Durability: 0
       ShotSpeed: 15
-    - Damage: 9.5
-      Interval: 0.4
-      Range: 3.25
+    - Damage: 8
+      Interval: 0.49
+      Range: 4.45
       Splash: 0
       Slow: 0
-      Duration: 0
+      AimDepth: 0
       Durability: 0
       ShotSpeed: 17
-    - Damage: 16.5
-      Interval: 0.36
-      Range: 3.55
+    - Damage: 12.5
+      Interval: 0.45
+      Range: 4.75
       Splash: 0
       Slow: 0
-      Duration: 0
+      AimDepth: 0
       Durability: 0
-      ShotSpeed: 18
+      ShotSpeed: 19
   - Levels:
-    - Damage: 13
-      Interval: 1.3
-      Range: 3.08
-      Splash: 0.92
-      Slow: 0
-      Duration: 0
-      Durability: 0
-      ShotSpeed: 6.4
-    - Damage: 25
-      Interval: 1.2
-      Range: 3.3
-      Splash: 1.16
-      Slow: 0
-      Duration: 0
-      Durability: 0
-      ShotSpeed: 6.6
-    - Damage: 40
+    - Damage: 11
       Interval: 1.05
-      Range: 3.5
-      Splash: 1.48
+      Range: 2
+      Splash: 1.05
       Slow: 0
-      Duration: 0
+      AimDepth: 0.75
       Durability: 0
-      ShotSpeed: 7
+      ShotSpeed: 11
+    - Damage: 17
+      Interval: 1
+      Range: 3
+      Splash: 1.15
+      Slow: 0
+      AimDepth: 0.75
+      Durability: 0
+      ShotSpeed: 12
+    - Damage: 24
+      Interval: 0.95
+      Range: 4
+      Splash: 1.4
+      Slow: 0
+      AimDepth: 0.75
+      Durability: 0
+      ShotSpeed: 13
   - Levels:
-    - Damage: 4
-      Interval: 0.72
-      Range: 2.75
+    - Damage: 0
+      Interval: 0
+      Range: 0
       Splash: 0
-      Slow: 0.36
-      Duration: 1.35
+      Slow: 0.35
+      AimDepth: 0
       Durability: 0
-      ShotSpeed: 8
-    - Damage: 7.5
-      Interval: 0.66
-      Range: 3.05
+      ShotSpeed: 0
+    - Damage: 0
+      Interval: 0
+      Range: 0
       Splash: 0
-      Slow: 0.49
-      Duration: 1.65
+      Slow: 0.5
+      AimDepth: 0
       Durability: 0
-      ShotSpeed: 9
-    - Damage: 13
-      Interval: 0.61
-      Range: 3.32
+      ShotSpeed: 0
+    - Damage: 0
+      Interval: 0
+      Range: 0
       Splash: 0
-      Slow: 0.61
-      Duration: 1.9
+      Slow: 0.65
+      AimDepth: 0
       Durability: 0
-      ShotSpeed: 10
+      ShotSpeed: 0
   - Levels:
     - Damage: 0
       Interval: 0
       Range: 0
       Splash: 0
       Slow: 0
-      Duration: 0
-      Durability: 23
+      AimDepth: 0
+      Durability: 11
       ShotSpeed: 0
     - Damage: 0
       Interval: 0
       Range: 0
       Splash: 0
       Slow: 0
-      Duration: 0
-      Durability: 46
+      AimDepth: 0
+      Durability: 19
       ShotSpeed: 0
     - Damage: 0
       Interval: 0
       Range: 0
       Splash: 0
       Slow: 0
-      Duration: 0
-      Durability: 84
+      AimDepth: 0
+      Durability: 29
       ShotSpeed: 0

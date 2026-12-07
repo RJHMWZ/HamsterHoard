@@ -26,15 +26,17 @@ namespace HamsterHoard
         static readonly float[] ColumnCenters = { 75.5f, 208, 340.5f, 473, 606, 738.5f, 871, 1003.5f };
         static readonly float[] RowCenters = { 80.5f, 214, 344.5f, 473.5f, 604, 733, 860, 978.5f };
         const float SnackSize = 45, DeviceSize = 62, ShotLift = 32;
+        const float TerrainHeight = .38f;
         const float SnackPop = .15f, SnackDive = .21f, VaultHeight = 52;
         internal const float EntryHopDuration = .40f;
         static readonly Color Rose = Hex(0xAB4A50);
         static readonly Color EmptyHeartTint = new Color32(138, 172, 192, 105);
+        static readonly Color JellyGround = new Color(.94f, .35f, .64f, .25f);
         static readonly Color[] SnackColors = { Color.white, Hex(0xAD7A50), Hex(0xC07746), Hex(0x83DDB4),
             Hex(0xAE7752), Hex(0xE4A44B) };
         static readonly string[] PerkNames = { "再囤一口", "巨型瓜子", "曲奇碎一地", "超黏果冻", "双层核桃壳", "私房零食" };
         static readonly string[] Details = { "每回合移动步数 +1", "瓜子连发器伤害 +25%", "曲奇溅射半径 +0.5 格",
-            "减速持续时间 +50%", "核桃壳路障最大耐久 +50%", "恢复 4 点城堡血量" };
+            "果冻地板减速 +15 个百分点", "核桃壳路障最大耐久 +50%", "恢复 4 点城堡血量" };
         static readonly Snack[] PerkIcons = { Snack.SwapBox, Snack.Seed, Snack.Cookie, Snack.Jelly, Snack.Walnut, Snack.Cookie };
 
         public HoardVisuals Art;
@@ -145,14 +147,17 @@ namespace HamsterHoard
                 Cell cell = Cell.FromIndex(i);
                 Tile tile = board[cell];
                 HoardUnitView view = Pieces[i];
-                bool raised = tile.Level > 0;
-                Sprite sprite = Art.Tile(tile);
+                bool terrain = IsTerrain(tile);
+                bool raised = tile.Level > 0 && !terrain;
+                Sprite sprite = PieceSprite(tile);
                 RectTransform root = raised ? TallUnits : GroundUnits;
                 if (view.transform.parent != root) view.transform.SetParent(root, false);
-                view.Show(sprite, Foot(cell), raised ? DeviceSize : SnackSize, BodyInset(sprite, raised));
+                float size = PieceSize(tile);
+                float heightScale = terrain ? TerrainHeight : 1;
+                view.Show(sprite, Foot(cell), size, BodyInset(sprite, raised, size, heightScale), heightScale);
                 view.Body.enabled = built[i] <= .22f;
                 view.Pose(Vector2.zero, Vector2.one);
-                if (!raised && sprite && stashStartedAt.HasValue) PoseStashedSnack(view, StashAge(cell));
+                if (tile.Level == 0 && sprite && stashStartedAt.HasValue) PoseStashedSnack(view, StashAge(cell));
             }
             SortUnits();
         }
@@ -191,22 +196,21 @@ namespace HamsterHoard
         {
             Cell? selected = source ?? state.Selected;
             Tile item = selected.HasValue ? state.Board[selected.Value] : default;
-            float range = item.Level > 0 ? state.Level.Stats(item, state.Perks).Range : 0;
+            DeviceStats stats = item.Level > 0 ? state.Level.Stats(item, state.Perks) : default;
             for (int i = 0; i < Cells.Length; i++)
             {
                 Cell cell = Cell.FromIndex(i);
                 HoardCellMarker mark = Cells[i];
-                mark.Tint.color = new Color(1, 1, .85f, (cell.Row + cell.Col) % 2 == 0 ? .075f : .025f);
-                mark.Tint.enabled = state.CanInteract;
+                bool terrain = IsTerrain(state.Board[cell]);
+                mark.Tint.color = terrain ? JellyGround : new Color(1, 1, .85f, (cell.Row + cell.Col) % 2 == 0 ? .075f : .025f);
+                mark.Tint.enabled = state.CanInteract || terrain;
                 Color outline = Color.clear;
                 if (state.CanInteract)
                 {
-                    if (selected.HasValue && range > 0 && Mathf.Abs(cell.Row - selected.Value.Row) <= range)
-                    {
-                        int lanes = Mathf.Abs(cell.Col - selected.Value.Col);
-                        if (lanes == 0 || lanes == 1 && item.Kind == Snack.Seed && item.Level == 3)
-                            mark.Tint.color = new Color(.15f, .57f, .46f, lanes == 0 ? .22f : .13f);
-                    }
+                    // Sample the incoming half of each square to show the horizontal launch row.
+                    if (selected.HasValue && HoardBattle.InFireZone(item.Kind, selected.Value, cell.Col,
+                        cell.Row + (item.Kind == Snack.Cookie ? Mathf.Min(.25f, stats.AimDepth * .5f) : 0), stats))
+                        mark.Tint.color = new Color(.15f, .57f, .46f, .24f);
                     if (state.Guide == 1 || state.Guide == 2)
                     {
                         Cell start = state.Guide == 1 ? HoardBoard.GuideSource : HoardBoard.GuideTarget;
@@ -232,6 +236,14 @@ namespace HamsterHoard
             for (int i = 0; i < Hearts.Length; i++)
                 Hearts[i].color = i < state.CastleHealth ? Color.white : EmptyHeartTint;
             Swaps.text = state.Swaps.ToString();
+            for (int lane = 0; lane < EntryHoles.Length; lane++)
+                EntryHoles[lane].color = Color.white;
+            if (state.Phase == HoardPhase.Prepare)
+            {
+                foreach (Image hole in EntryHoles) hole.color = new Color(1, 1, 1, .32f);
+                foreach (Arrival arrival in state.Wave.Arrivals)
+                    EntryHoles[arrival.Lane].color = Color.white;
+            }
             Pause.interactable = state.Phase != HoardPhase.Won && state.Phase != HoardPhase.Lost;
             Skip.gameObject.SetActive(state.CanInteract && state.Guide > 0);
             ShowTip(state);
@@ -283,6 +295,22 @@ namespace HamsterHoard
                     text = state.Guide == 1 ? "把瓜子向上换，造连发器" : "把连发器挪到右边一格";
                 }
             }
+            else if (state.CanInteract)
+            {
+                position = new Vector2(164, -(BoardY + BoardHeight + 12));
+                text = "敌人会从亮起的洞口出现";
+                Tile item = state.Selected.HasValue ? state.Board[state.Selected.Value] : default;
+                if (item.Level > 0)
+                {
+                    switch (item.Kind)
+                    {
+                        case Snack.Seed: text = "瓜子向入口直射"; break;
+                        case Snack.Cookie: text = "曲奇向左右投掷，落点溅射"; break;
+                        case Snack.Jelly: text = "果冻让踩过的敌人减速"; break;
+                        case Snack.Walnut: text = "核桃暂时挡住敌人"; break;
+                    }
+                }
+            }
             TipBox.gameObject.SetActive(text != null);
             if (text == null) return;
             TipBox.anchoredPosition = position;
@@ -318,8 +346,15 @@ namespace HamsterHoard
 
         static Vector2 Foot(Cell cell) => Center(cell.Col, cell.Row) + Vector2.down * 15;
 
-        static float BodyInset(Sprite sprite, bool raised) =>
-            raised ? 12 : sprite ? SnackSize * sprite.rect.height / sprite.rect.width * .5f - 15 : 0;
+        static bool IsTerrain(Tile tile) => tile.Kind == Snack.Jelly && tile.Level > 0;
+
+        Sprite PieceSprite(Tile tile) => Art.Tile(IsTerrain(tile) ? new Tile(Snack.Jelly) : tile);
+
+        static float PieceSize(Tile tile) => IsTerrain(tile) ? 46 + tile.Level * 7 :
+            tile.Level > 0 ? DeviceSize : SnackSize;
+
+        static float BodyInset(Sprite sprite, bool raised, float size, float heightScale) =>
+            raised ? 12 : sprite ? size * sprite.rect.height / sprite.rect.width * heightScale * .5f - 15 : 0;
 
         static Color EnemyTint(Neighbor kind)
         {
@@ -344,10 +379,13 @@ namespace HamsterHoard
 
         void Slide(Tile tile, Cell from, Cell to, float time, float endScale)
         {
-            Sprite sprite = Art.Tile(tile);
-            float size = tile.Level > 0 ? DeviceSize : SnackSize;
-            Vector2 lift = Vector2.up * (size * sprite.rect.height / sprite.rect.width * .5f - BodyInset(sprite, tile.Level > 0));
-            Animate(sprite, Foot(from) + lift, Foot(to) + lift, size, time, 1, endScale);
+            Sprite sprite = PieceSprite(tile);
+            bool terrain = IsTerrain(tile);
+            float size = PieceSize(tile);
+            float heightScale = terrain ? TerrainHeight : 1;
+            float halfHeight = size * sprite.rect.height / sprite.rect.width * heightScale * .5f;
+            Vector2 lift = Vector2.up * (halfHeight - BodyInset(sprite, tile.Level > 0 && !terrain, size, heightScale));
+            Animate(sprite, Foot(from) + lift, Foot(to) + lift, size, time, 1, endScale, heightScale: heightScale);
         }
 
         public void AnimateMerges(List<Merge> matches, int round)
@@ -433,17 +471,14 @@ namespace HamsterHoard
                 Image icon = Shots[shotIndex++];
                 icon.gameObject.SetActive(true);
                 SetSprite(icon, Art.Family(shot.Kind).Snack);
-                float remaining = Vector2.Distance(new Vector2(shot.X, shot.Y), new Vector2(shot.Target.Lane, shot.Target.Y));
-                float progress = Mathf.Clamp01(shot.Traveled / Mathf.Max(.05f, shot.Traveled + remaining));
+                float progress = shot.Progress;
                 Vector2 position = Center(shot.X, shot.Y);
-                float height = Mathf.Lerp(ShotLift, 22 + GuestLift(shot.Target, battle.Time), progress);
+                float height = Mathf.Lerp(ShotLift, shot.Kind == Snack.Cookie ? 5 : 22, progress);
                 if (shot.Kind == Snack.Cookie) height += Mathf.Sin(progress * Mathf.PI) * 21;
                 icon.rectTransform.anchoredPosition = position + Vector2.up * height;
-                float size = shot.Kind == Snack.Cookie ? 33 : shot.Kind == Snack.Jelly ? 24 : 20;
+                float size = shot.Kind == Snack.Cookie ? 33 : 20;
                 icon.rectTransform.sizeDelta = Vector2.one * size;
-                Vector2 direction = Center(shot.X + shot.DirectionX, shot.Y + shot.DirectionY) - position;
-                float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-                icon.rectTransform.localEulerAngles = Vector3.forward * (shot.Kind == Snack.Cookie ? battle.Time * 410 : angle - 60);
+                icon.rectTransform.localEulerAngles = Vector3.forward * (shot.Kind == Snack.Cookie ? battle.Time * 410 : -150);
             }
             for (int i = shotIndex; i < Shots.Length; i++) Shots[i].gameObject.SetActive(false);
             for (int i = 0; i < Pieces.Length; i++)
@@ -525,20 +560,18 @@ namespace HamsterHoard
             if (view.JumpShadow) view.JumpShadow.gameObject.SetActive(false);
         }
 
-        public void Fire(Cell cell, Guest target)
+        public void Fire(Shot shot)
         {
-            Vector2 origin = Center(cell.Col, cell.Row);
-            Vector2 delta = new Vector2(target.Lane - cell.Col, target.Y - cell.Row);
-            Vector2 step = delta.normalized * Mathf.Min(delta.magnitude, Shot.MuzzleOffset);
-            Vector2 exit = Center(cell.Col + step.x, cell.Row + step.y);
-            Vector2 direction = (exit - origin).normalized;
-            if (direction == Vector2.zero) direction = Vector2.down;
-            recoil[cell.Index] = .15f;
-            fireDirection[cell.Index] = direction;
+            recoil[shot.Source.Index] = .15f;
+            fireDirection[shot.Source.Index] = shot.Side == 0 ? Vector2.down : Vector2.right * shot.Side;
         }
 
-        public void Impact(Snack kind, Guest guest) =>
-            Scatter(kind, GuestFoot(guest.Lane, guest.Y) + Vector2.up * (22 + GuestLift(guest, game.Battle.Time)));
+        public void Impact(Shot shot, Guest guest)
+        {
+            Vector2 at = guest == null ? Center(shot.X, shot.Y) + Vector2.up * 5 :
+                GuestFoot(guest.Lane, guest.Y) + Vector2.up * (22 + GuestLift(guest, game.Battle.Time));
+            Scatter(shot.Kind, at);
+        }
 
         public void BreakWall(Cell cell) => Scatter(Snack.Walnut, Foot(cell) + Vector2.up * 22);
 
@@ -590,7 +623,8 @@ namespace HamsterHoard
             for (int i = 0; i < Pieces.Length; i++)
             {
                 HoardUnitView piece = Pieces[i];
-                if (stashStartedAt.HasValue && piece.gameObject.activeSelf && piece.transform.parent == GroundUnits)
+                if (stashStartedAt.HasValue && piece.gameObject.activeSelf && piece.transform.parent == GroundUnits &&
+                    game.Board[Cell.FromIndex(i)].Level == 0)
                 {
                     Cell cell = Cell.FromIndex(i);
                     float age = StashAge(cell);
@@ -636,7 +670,7 @@ namespace HamsterHoard
         }
 
         Image Animate(Sprite sprite, Vector2 from, Vector2 to, float size, float duration,
-            float scaleFrom, float scaleTo, float spin = 0, bool fade = false)
+            float scaleFrom, float scaleTo, float spin = 0, bool fade = false, float heightScale = 1)
         {
             if (!sprite) return null;
             foreach (Image image in Particles)
@@ -646,7 +680,7 @@ namespace HamsterHoard
                 SetSprite(image, sprite);
                 image.color = Color.white;
                 RectTransform rect = image.rectTransform;
-                rect.sizeDelta = new Vector2(size, size * sprite.rect.height / sprite.rect.width);
+                rect.sizeDelta = new Vector2(size, size * sprite.rect.height / sprite.rect.width * heightScale);
                 rect.anchoredPosition = from;
                 rect.localScale = Vector3.one * scaleFrom;
                 rect.localEulerAngles = Vector3.zero;

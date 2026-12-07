@@ -7,21 +7,23 @@ namespace HamsterHoard
     {
         public int Order, Lane;
         public Neighbor Kind;
-        public float Y, SpawnedAt, Health, Slow, SlowUntil, HitPulse;
+        public float Y, SpawnedAt, Health, Slow, HitPulse;
         public bool Called, Queued, Biting, Leaked;
         internal int VaultRow;
-        internal float VaultTime = -1, VaultDuration;
+        internal float VaultTime = -1, VaultDuration, PreviousY;
         public bool Alive => Health > 0 && !Leaked;
     }
 
     public sealed class Shot
     {
-        public const float MuzzleOffset = .20f;
         public Snack Kind;
-        public Guest Target;
         public DeviceStats Stats;
         public Cell Source;
-        public float X, Y, Traveled, DirectionX, DirectionY;
+        public float Distance, Traveled;
+        public int Side;
+        public float X => Source.Col + Side * Traveled;
+        public float Y => Source.Row + (Side == 0 ? Traveled : 0);
+        public float Progress => Traveled / Distance;
     }
 
     public sealed class HoardBattle
@@ -48,8 +50,8 @@ namespace HamsterHoard
         public bool Complete => Pending == 0 && guests.Count == 0;
         public Action<Guest> ReachedCastle;
         public Action<Cell> WallBroken;
-        public Action<Snack, Guest> Impact;
-        public Action<Cell, Guest> Fired;
+        public Action<Shot, Guest> Impact;
+        public Action<Shot> Fired;
         public Func<bool> Interrupted;
         public float Durability(Cell cell) => durability[cell.Index];
 
@@ -115,14 +117,15 @@ namespace HamsterHoard
 
         void Move(Guest guest, Guest leader, float delta)
         {
+            guest.PreviousY = guest.Y;
             EnemyStats stats = level.Neighbors[(int)guest.Kind];
             guest.HitPulse = Math.Max(0, guest.HitPulse - delta);
-            if (Time >= guest.SlowUntil) guest.Slow = 0;
             guest.Queued = false;
             guest.Biting = false;
 
-            float speed = stats.Speed * Math.Max(.35f, 1 - guest.Slow);
+            float speed = stats.Speed * (1 - TerrainSlow(guest, stats.SlowResistance));
             guest.Y = guest.VaultTime >= 0 ? AdvanceVault(guest, delta) : Walk(guest, leader, speed, stats.Bite, delta);
+            guest.Slow = TerrainSlow(guest, stats.SlowResistance);
             if (guest.Kind == Neighbor.Raccoon && !guest.Called && guest.Y <= SummonY)
             {
                 guest.Called = true;
@@ -132,6 +135,15 @@ namespace HamsterHoard
             if (guest.Y > GoalY) return;
             guest.Leaked = true;
             ReachedCastle?.Invoke(guest);
+        }
+
+        float TerrainSlow(Guest guest, float resistance)
+        {
+            if (guest.VaultTime >= 0) return 0;
+            var cell = new Cell((int)Math.Floor(guest.Y + .5f), guest.Lane);
+            if (!cell.Valid) return 0;
+            Tile tile = board[cell];
+            return tile.Kind == Snack.Jelly && tile.Level > 0 ? level.Stats(tile, perks).Slow * (1 - resistance) : 0;
         }
 
         float Walk(Guest guest, Guest leader, float speed, float bite, float delta)
@@ -146,7 +158,7 @@ namespace HamsterHoard
             {
                 var cell = new Cell(row, guest.Lane);
                 Tile tile = board[cell];
-                if (tile.Level == 0) continue;
+                if (tile.Level == 0 || tile.Kind == Snack.Jelly) continue;
                 bool wall = tile.Kind == Snack.Walnut;
                 if (wall && durability[cell.Index] <= 0) continue;
                 float stop = row + (wall ? .49f : VaultApproach);
@@ -192,91 +204,79 @@ namespace HamsterHoard
             {
                 Cell cell = Cell.FromIndex(i);
                 Tile tile = board[cell];
-                if (tile.Level == 0 || tile.Kind == Snack.Walnut) continue;
+                if (tile.Level == 0 || (tile.Kind != Snack.Seed && tile.Kind != Snack.Cookie)) continue;
                 cooldown[i] -= delta;
                 if (cooldown[i] > 0) continue;
                 DeviceStats stats = level.Stats(tile, perks);
-                Guest target = Target(cell.Col, cell.Row, stats.Range);
-                Guest side = null;
-                if (tile.Kind == Snack.Seed && tile.Level == 3)
-                {
-                    side = Target(cell.Col - 1, cell.Row, stats.Range);
-                    Guest right = Target(cell.Col + 1, cell.Row, stats.Range);
-                    if (right != null && (side == null || FrontFirst(right, side) < 0)) side = right;
-                }
-                if (target == null && side == null) continue;
+                if (stats.ShotSpeed <= 0 || stats.Range <= 0) continue;
+                Guest target = Target(tile.Kind, cell, stats);
+                if (target == null) continue;
                 cooldown[i] = stats.Interval;
-                if (target != null) Launch(tile.Kind, stats, cell, target);
-                if (side != null)
+                int side = Math.Sign(target.Lane - cell.Col);
+                var shot = new Shot
                 {
-                    stats.Damage *= .45f;
-                    Launch(tile.Kind, stats, cell, side);
-                }
+                    Kind = tile.Kind, Stats = stats, Source = cell, Side = side,
+                    Distance = side == 0 ? stats.Range : Math.Abs(target.Lane - cell.Col)
+                };
+                shots.Add(shot);
+                Fired?.Invoke(shot);
             }
         }
 
-        Guest Target(int lane, float row, float range)
+        internal static bool InFireZone(Snack kind, Cell source, int lane, float y, DeviceStats stats)
+        {
+            float ahead = y - source.Row;
+            if (ahead <= 0) return false;
+            int sideways = Math.Abs(lane - source.Col);
+            return kind == Snack.Seed ? sideways == 0 && ahead <= stats.Range :
+                kind == Snack.Cookie && sideways > 0 && sideways <= stats.Range && ahead <= stats.AimDepth;
+        }
+
+        Guest Target(Snack kind, Cell source, DeviceStats stats)
         {
             Guest best = null;
             foreach (Guest guest in guests)
             {
-                if (!guest.Alive || guest.Lane != lane || Math.Abs(guest.Y - row) > range) continue;
+                if (!guest.Alive || !InFireZone(kind, source, guest.Lane, guest.Y, stats)) continue;
                 if (best == null || FrontFirst(guest, best) < 0) best = guest;
             }
             return best;
         }
 
-        void Launch(Snack kind, DeviceStats stats, Cell cell, Guest target)
-        {
-            float dx = target.Lane - cell.Col, dy = target.Y - cell.Row;
-            float distance = (float)Math.Sqrt(dx * dx + dy * dy);
-            float directionX = distance > 0 ? dx / distance : 0;
-            float directionY = distance > 0 ? dy / distance : 1;
-            float offset = Math.Min(Shot.MuzzleOffset, distance);
-            shots.Add(new Shot { Kind = kind, Stats = stats, Target = target, Source = cell,
-                X = cell.Col + directionX * offset, Y = cell.Row + directionY * offset,
-                DirectionX = directionX, DirectionY = directionY, Traveled = offset });
-            Fired?.Invoke(cell, target);
-        }
-
         bool MoveShot(Shot shot, float delta)
         {
-            Guest target = shot.Target;
-            if (!target.Alive) return true;
-            float dx = target.Lane - shot.X, dy = target.Y - shot.Y;
-            float distance = (float)Math.Sqrt(dx * dx + dy * dy);
-            float limit = shot.Stats.ShotSpeed * delta;
-            if (distance > limit)
+            float start = shot.Y;
+            shot.Traveled = Math.Min(shot.Distance, shot.Traveled + shot.Stats.ShotSpeed * delta);
+            if (shot.Kind == Snack.Seed)
             {
-                shot.DirectionX = dx / distance;
-                shot.DirectionY = dy / distance;
-                shot.X += shot.DirectionX * limit;
-                shot.Y += shot.DirectionY * limit;
-                shot.Traveled += limit;
-                return false;
-            }
-
-            Hit(target, shot.Stats);
-            if (shot.Stats.Splash > 0)
-            {
+                Guest hit = null;
                 foreach (Guest guest in guests)
                 {
-                    if (guest == target || !guest.Alive) continue;
-                    float x = guest.Lane - target.Lane, y = guest.Y - target.Y;
-                    if (x * x + y * y <= shot.Stats.Splash * shot.Stats.Splash) Hit(guest, shot.Stats);
+                    if (!guest.Alive || guest.Lane != shot.Source.Col || guest.Y <= shot.Source.Row ||
+                        guest.Y > shot.Y || guest.PreviousY < start) continue;
+                    if (hit == null || FrontFirst(guest, hit) < 0) hit = guest;
                 }
+                if (hit == null) return shot.Traveled >= shot.Distance;
+                Hit(hit, shot.Stats.Damage);
+                Impact?.Invoke(shot, hit);
+                return true;
             }
-            Impact?.Invoke(shot.Kind, target);
+            if (shot.Traveled < shot.Distance) return false;
+            float radiusSquared = shot.Stats.Splash * shot.Stats.Splash;
+            foreach (Guest guest in guests)
+            {
+                if (!guest.Alive || guest.Y <= shot.Source.Row) continue;
+                float x = guest.Lane - shot.X, y = guest.Y - shot.Y;
+                if (x * x + y * y <= radiusSquared) Hit(guest, shot.Stats.Damage);
+            }
+            Impact?.Invoke(shot, null);
             return true;
         }
 
-        void Hit(Guest guest, DeviceStats stats)
+        static void Hit(Guest guest, float damage)
         {
-            guest.Health -= stats.Damage;
+            guest.Health -= damage;
             guest.HitPulse = .19f;
-            if (stats.Slow <= 0) return;
-            guest.Slow = Math.Max(guest.Slow, stats.Slow);
-            guest.SlowUntil = Math.Max(guest.SlowUntil, Time + stats.Duration);
         }
     }
 }

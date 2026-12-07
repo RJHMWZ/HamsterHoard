@@ -53,7 +53,7 @@ namespace HamsterHoard
             Require(game.Phase == HoardPhase.Home && game.View.Home.activeSelf, "Normal scene entrance");
             game.View.Enter.onClick.Invoke();
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
-            Require(game.Board[new Cell(2, 3)].Kind == Snack.Cookie && game.Board[new Cell(2, 3)].Level == 1 &&
+            Require(game.Board[new Cell(2, 4)].Kind == Snack.Cookie && game.Board[new Cell(2, 4)].Level == 1 &&
                     game.Board[new Cell(5, 4)].Kind == Snack.Walnut && game.Board[new Cell(5, 4)].Level == 2 &&
                     game.Board.FindMatches().Count == 0, "Opening preview has real devices and no accidental matches");
             Require(game.View.Cells.Length == 64 &&
@@ -120,7 +120,7 @@ namespace HamsterHoard
                 "Battle starts after the last swap and closes the tutorial");
             bool firstFired = false;
             var firstBattle = game.Battle;
-            firstBattle.Fired += (_, __) => firstFired = true;
+            firstBattle.Fired += _ => firstFired = true;
             limit = Time.realtimeSinceStartup + 20;
             while (game.WaveIndex == 0 && Time.realtimeSinceStartup < limit) yield return null;
             Require(firstFired && game.WaveIndex == 1 && game.Phase == HoardPhase.Prepare, "Real fire and advance into wave two");
@@ -162,6 +162,7 @@ namespace HamsterHoard
             Restart();
             var wall = new Cell(7, 7);
             game.Board[wall] = new Tile(Snack.Walnut, 1);
+            game.Board[new Cell(2, 3)] = new Tile(Snack.Seed, 3);
             game.View.DrawBoard(game.Board);
             planning = SpendMoves();
             while (planning.MoveNext()) yield return planning.Current;
@@ -239,7 +240,7 @@ namespace HamsterHoard
             RestoreLevel();
             Restart();
             Require(game.WaveIndex == 0 && game.CastleHealth == 5 && HeartsMatchHealth() && game.Battle == null &&
-                    game.View.Pieces[new Cell(2, 3).Index].Body.sprite.name == "Tower_Cookie_Lv01_SpoonLauncher",
+                    game.View.Pieces[new Cell(2, 4).Index].Body.sprite.name == "Tower_Cookie_Lv01_SpoonLauncher",
                 "Menu restart restores the initial wave, stock and official sprites");
         }
 

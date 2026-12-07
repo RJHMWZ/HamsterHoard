@@ -4,7 +4,7 @@ using UnityEngine;
 namespace HamsterHoard
 {
     public enum Neighbor { Mouse, Squirrel, Turtle, Raccoon }
-    public enum Perk { MoreSwaps, SeedDamage, CookieRadius, JellyDuration, WalnutHealth, Restore }
+    public enum Perk { MoreSwaps, SeedDamage, CookieRadius, JellySlow, WalnutHealth, Restore }
 
     [Serializable] public struct Arrival
     {
@@ -29,17 +29,13 @@ namespace HamsterHoard
         [Min(1)] public float Health;
         [Min(.01f)] public float Speed;
         [Min(.01f)] public float Bite;
+        [Range(0, 1)] public float SlowResistance;
     }
 
     [Serializable] public struct DeviceStats
     {
-        [Min(0)] public float Damage, Interval, Range, Splash, Slow, Duration, Durability, ShotSpeed;
-        public DeviceStats(float damage, float interval, float range, float shotSpeed,
-            float splash = 0, float slow = 0, float duration = 0, float durability = 0)
-        {
-            Damage = damage; Interval = interval; Range = range; ShotSpeed = shotSpeed;
-            Splash = splash; Slow = slow; Duration = duration; Durability = durability;
-        }
+        [Min(0)] public float Damage, Interval, Range, Splash, AimDepth, Durability, ShotSpeed;
+        [Range(0, .85f)] public float Slow;
     }
 
     [Serializable] public sealed class DeviceFamily
@@ -81,7 +77,7 @@ namespace HamsterHoard
             DeviceStats stats = Devices[(int)tile.Kind - 1].Levels[tile.Level - 1];
             if (tile.Kind == Snack.Seed && perks.Has(Perk.SeedDamage)) stats.Damage *= 1.25f;
             if (tile.Kind == Snack.Cookie && perks.Has(Perk.CookieRadius)) stats.Splash += .5f;
-            if (tile.Kind == Snack.Jelly && perks.Has(Perk.JellyDuration)) stats.Duration *= 1.5f;
+            if (tile.Kind == Snack.Jelly && perks.Has(Perk.JellySlow)) stats.Slow = Mathf.Min(.85f, stats.Slow + .15f);
             if (tile.Kind == Snack.Walnut && perks.Has(Perk.WalnutHealth)) stats.Durability *= 1.5f;
             return stats;
         }
