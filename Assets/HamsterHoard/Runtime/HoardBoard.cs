@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace HamsterHoard
 {
-    public enum Snack { Empty, Seed, Cookie, Jelly, Walnut, Star }
+    public enum Snack { Empty, Seed, Cookie, Jelly, Walnut, SwapBox }
 
     public readonly struct Tile : IEquatable<Tile>
     {
@@ -152,7 +152,7 @@ namespace HamsterHoard
             foreach (var match in matches)
             {
                 foreach (Cell cell in match.Cells) this[cell] = default;
-                if (match.Ingredient.Kind == Snack.Star) rewards++;
+                if (match.Ingredient.Kind == Snack.SwapBox) rewards++;
                 else this[match.Origin] = new Tile(match.Ingredient.Kind, match.Ingredient.Level + 1);
             }
             return rewards;

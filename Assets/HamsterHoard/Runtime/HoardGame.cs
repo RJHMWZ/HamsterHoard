@@ -8,6 +8,7 @@ namespace HamsterHoard
 
     public sealed class HoardGame : MonoBehaviour
     {
+        public const int CastleMaxHealth = 5;
         const string GuideKey = "HamsterHoard.Guide";
         public HoardLevel Level;
         public HoardView View;
@@ -18,7 +19,7 @@ namespace HamsterHoard
         public HoardPhase Phase { get; private set; }
         public bool Paused { get; private set; }
         public int WaveIndex { get; private set; }
-        public int Stock { get; private set; }
+        public int CastleHealth { get; private set; }
         public int Swaps { get; private set; }
         public int Guide { get; private set; }
         public Cell? Selected { get; private set; }
@@ -89,7 +90,7 @@ namespace HamsterHoard
             WaveIndex = 0;
             rewardUsed = 0;
             Swaps = Level.BaseSwaps;
-            Stock = Level.JarCapacity;
+            CastleHealth = CastleMaxHealth;
             Perks = new PerkSet();
             Board = Level.OpeningBoard(guide ? HoardLevel.DefaultSeed : Level.Seed);
             cardRandom = new System.Random(Level.Seed ^ 0x6A4C19F1);
@@ -158,8 +159,8 @@ namespace HamsterHoard
             while (settle.MoveNext()) yield return null;
             if (Guide == 1 || Guide == 2) Guide++;
             Phase = HoardPhase.Prepare;
-            Refresh();
             if (Swaps == 0) BeginBattle();
+            else Refresh();
         }
 
         IEnumerator Settle(Cell? target, Cell? source, bool guideOpening)
@@ -193,23 +194,21 @@ namespace HamsterHoard
             Pointer.ResetGesture();
         }
 
-        public void BeginBattle()
+        void BeginBattle()
         {
-            if (Paused || Phase != HoardPhase.Prepare || Guide == 1 || Guide == 2) return;
-            if (Guide == 3) { Guide = 0; StoreGuide(); }
+            if (Guide > 0) { Guide = 0; StoreGuide(); }
             Phase = HoardPhase.Battle;
             ClearInteraction();
-            Swaps = 0;
             Battle = new HoardBattle(Board, Level, Perks, Wave);
             Battle.Fired = View.Fire;
             Battle.Impact = View.Impact;
             Battle.WallBroken = cell => { View.Impact(Snack.Walnut, cell.Col, cell.Row); View.DrawBoard(Board); };
             Battle.Interrupted = () => Phase == HoardPhase.Lost;
-            Battle.Stolen = (guest, count) =>
+            Battle.ReachedCastle = guest =>
             {
-                Stock = Mathf.Max(0, Stock - count);
-                View.Theft(guest);
-                if (Stock == 0) Phase = HoardPhase.Lost;
+                CastleHealth--;
+                View.CastleHit(guest);
+                if (CastleHealth == 0) Phase = HoardPhase.Lost;
                 Refresh();
             };
             Refresh();
@@ -236,7 +235,7 @@ namespace HamsterHoard
             while (View.Clock < until) yield return null;
             if (WaveIndex == 1 || WaveIndex == 4)
             {
-                Hand = Perks.Deal(cardRandom, Stock == Level.JarCapacity);
+                Hand = Perks.Deal(cardRandom, CastleHealth == CastleMaxHealth);
                 Phase = HoardPhase.Perk;
                 Refresh();
             }
@@ -252,7 +251,7 @@ namespace HamsterHoard
             if (Paused || Phase != HoardPhase.Perk || Hand == null || index < 0 || index >= Hand.Length) return;
             Perk perk = Hand[index];
             Hand = null;
-            if (Perks.Add(perk) && perk == Perk.Restore) Stock = Mathf.Min(Level.JarCapacity, Stock + 4);
+            if (Perks.Add(perk) && perk == Perk.Restore) CastleHealth = Mathf.Min(CastleMaxHealth, CastleHealth + 4);
             Phase = HoardPhase.Results;
             sequence = NextWave();
             Refresh();

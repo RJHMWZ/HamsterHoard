@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: PantryRaid
   m_EditorClassIdentifier: 
   Seed: 1479
-  JarCapacity: 12
   BaseSwaps: 4
   OpeningDevices:
   - Row: 2
@@ -144,19 +143,15 @@ MonoBehaviour:
   Neighbors:
   - Health: 13
     Speed: 0.98
-    Theft: 1
     Bite: 4.5
   - Health: 10
     Speed: 1.75
-    Theft: 1
     Bite: 3.8
   - Health: 44
     Speed: 0.64
-    Theft: 1
     Bite: 9
   - Health: 190
     Speed: 0.51
-    Theft: 4
     Bite: 18
   Devices:
   - Levels:

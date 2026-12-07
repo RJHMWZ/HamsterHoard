@@ -7,7 +7,7 @@ namespace HamsterHoard
     {
         public int Order, Lane;
         public Neighbor Kind;
-        public float Y, Health, MaxHealth, Slow, SlowUntil, HitPulse;
+        public float Y, SpawnedAt, Health, Slow, SlowUntil, HitPulse;
         public bool Called, Queued, Leaked;
         public bool Alive => Health > 0 && !Leaked;
     }
@@ -24,7 +24,7 @@ namespace HamsterHoard
     public sealed class HoardBattle
     {
         // Y is measured in board rows. Row zero is the top row.
-        public const float StartY = HoardBoard.Rows - 1 + 1.45f, GoalY = -.75f;
+        public const float StartY = HoardBoard.Rows - 1 + 2.2f, GoalY = -.75f;
         const float SummonY = HoardBoard.Rows - 1 - 3.25f;
         readonly HoardBoard board;
         readonly HoardLevel level;
@@ -41,7 +41,7 @@ namespace HamsterHoard
         public IReadOnlyList<Guest> Guests => guests;
         public IReadOnlyList<Shot> Shots => shots;
         public bool Complete => Pending == 0 && guests.Count == 0;
-        public Action<Guest, int> Stolen;
+        public Action<Guest> ReachedCastle;
         public Action<Cell> WallBroken;
         public Action<Snack, float, float> Impact;
         public Action<Cell, Guest> Fired;
@@ -76,7 +76,7 @@ namespace HamsterHoard
                 if (arrival.Time > Time) { i++; continue; }
                 EnemyStats stats = level.Neighbors[(int)arrival.Kind];
                 guests.Add(new Guest { Order = spawned++, Lane = arrival.Lane, Kind = arrival.Kind,
-                    Y = StartY, Health = stats.Health, MaxHealth = stats.Health });
+                    Y = StartY, SpawnedAt = Time, Health = stats.Health });
                 pending.RemoveAt(i);
             }
 
@@ -146,7 +146,7 @@ namespace HamsterHoard
             }
             if (next > GoalY) return;
             guest.Leaked = true;
-            Stolen?.Invoke(guest, stats.Theft);
+            ReachedCastle?.Invoke(guest);
         }
 
         void FireDevices(float delta)

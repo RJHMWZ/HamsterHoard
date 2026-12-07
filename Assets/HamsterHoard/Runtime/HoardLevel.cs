@@ -28,10 +28,7 @@ namespace HamsterHoard
     {
         [Min(1)] public float Health;
         [Min(.01f)] public float Speed;
-        [Min(1)] public int Theft;
         [Min(.01f)] public float Bite;
-        public EnemyStats(float health, float speed, int theft, float bite)
-        { Health = health; Speed = speed; Theft = theft; Bite = bite; }
     }
 
     [Serializable] public struct DeviceStats
@@ -64,7 +61,6 @@ namespace HamsterHoard
     {
         public const int DefaultSeed = 1479;
         public int Seed = DefaultSeed;
-        [Min(1)] public int JarCapacity = 12;
         [Min(1)] public int BaseSwaps = 4;
         public OpeningDevice[] OpeningDevices = Array.Empty<OpeningDevice>();
         public Wave[] Waves;

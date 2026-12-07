@@ -5,10 +5,10 @@ namespace HamsterHoard
 {
     public sealed class HoardUnitView : MonoBehaviour
     {
-        public Image Body, Shadow, Health, SlowRing;
+        public Image Body, Health;
         public RectTransform Foot => (RectTransform)transform;
 
-        public void Show(Sprite sprite, Vector2 foot, float size, float footInset, bool raised)
+        public void Show(Sprite sprite, Vector2 foot, float size, float footInset)
         {
             gameObject.SetActive(sprite != null);
             if (!sprite) return;
@@ -18,8 +18,6 @@ namespace HamsterHoard
             Body.rectTransform.sizeDelta = new Vector2(size, height);
             Rest = new Vector2(0, -footInset);
             Health.rectTransform.anchoredPosition = new Vector2(-17, height - footInset + 6);
-            Shadow.rectTransform.sizeDelta = new Vector2(size * (raised ? 1.13f : .96f), size * .66f);
-            Shadow.color = new Color(1, 1, 1, raised ? .85f : .55f);
         }
 
         public Vector2 Rest { get; private set; }

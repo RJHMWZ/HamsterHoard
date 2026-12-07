@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -56,10 +56,25 @@ namespace HamsterHoard
             Require(game.Board[new Cell(2, 3)].Kind == Snack.Cookie && game.Board[new Cell(2, 3)].Level == 1 &&
                     game.Board[new Cell(5, 4)].Kind == Snack.Walnut && game.Board[new Cell(5, 4)].Level == 2 &&
                     game.Board.FindMatches().Count == 0, "Opening preview has real devices and no accidental matches");
-            Require(game.View.Cells.Length == 64 && game.View.Lanes.Length == 8 &&
+            Require(game.View.Cells.Length == 64 &&
                     game.View.FieldMat.sprite.name == "Board_Green_8x8" && game.View.Castle.sprite.name == "Base_SnackCastle",
                 "Saved board and castle art");
+            Require(game.View.EntryHoles.Length == HoardBoard.Cols && !game.View.Stage.Find("Foreground entry dust") &&
+                    !game.View.Stage.Find("Enemy entries and active paths") && !game.View.Hud.transform.Find("Start defense"),
+                "Eight burrows replace the former entry art and controls");
+            for (int lane = 0; lane < game.View.EntryHoles.Length; lane++)
+            {
+                var hole = game.View.EntryHoles[lane];
+                var rect = hole.rectTransform;
+                Vector2 center = rect.anchoredPosition + new Vector2(rect.rect.width, -rect.rect.height) * .5f;
+                Require(hole.sprite && !hole.raycastTarget && hole.transform.parent.GetSiblingIndex() < game.View.TallUnits.GetSiblingIndex() &&
+                        (center - HoardView.GuestFoot(lane, HoardBattle.StartY)).sqrMagnitude < .001f,
+                    "Burrow is below the sprites and centered on its lane's spawn point");
+                Require(-rect.anchoredPosition.y - (HoardView.BoardY + HoardView.BoardHeight) >= 80,
+                    "The burrow row has breathing room below the board");
+            }
             Require(game.View.Art.MouseRunUp.Length == 4 && game.View.Art.Chests.Length == 4, "Atlas bindings");
+            RequireAtlasSprites();
             Require(game.Wave.Arrivals.Length == 1 && game.Wave.Arrivals[0].Lane == 3 &&
                     game.Wave.Arrivals[0].Count == 3, "Normal first wave is loaded from PantryRaid");
             foreach (Snack kind in new[] { Snack.Seed, Snack.Cookie, Snack.Jelly, Snack.Walnut })
@@ -82,7 +97,7 @@ namespace HamsterHoard
             game.View.Replay.onClick.Invoke();
             Require(game.Guide == 1 && game.View.TipBox.gameObject.activeSelf, "Contextual tutorial");
             int moves = game.Swaps;
-            Require(game.View.Swaps.text == moves.ToString() && game.View.CastleHealth.fillAmount == 1, "HUD shows moves and full health");
+            Require(game.View.Swaps.text == moves.ToString() && HeartsMatchHealth(), "HUD shows moves and five full hearts");
             Drag(HoardBoard.GuideSource, HoardBoard.GuideTarget);
             float limit = Time.realtimeSinceStartup + 4;
             while (game.Guide == 1 && Time.realtimeSinceStartup < limit) yield return null;
@@ -99,9 +114,10 @@ namespace HamsterHoard
             yield return new WaitForEndOfFrame();
             Capture(mode == "wide" ? "Docs/Playtest/preparation-1080x1920.png" : Work + ".narrow.png");
 
-            game.View.StartBattle.onClick.Invoke();
-            Require(game.Phase == HoardPhase.Battle && !game.View.Cells[0].Tint.enabled && !game.View.StartBattle.gameObject.activeSelf,
-                "Battle hides planning hints and action button");
+            IEnumerator planning = SpendMoves();
+            while (planning.MoveNext()) yield return planning.Current;
+            Require(game.Guide == 0 && !game.View.Cells[0].Tint.enabled && game.View.Swaps.text == "0",
+                "Battle starts after the last swap and closes the tutorial");
             bool firstFired = false;
             var firstBattle = game.Battle;
             firstBattle.Fired += (_, __) => firstFired = true;
@@ -110,14 +126,16 @@ namespace HamsterHoard
             Require(firstFired && game.WaveIndex == 1 && game.Phase == HoardPhase.Prepare, "Real fire and advance into wave two");
             if (mode == "narrow") yield break;
 
-            game.View.StartBattle.onClick.Invoke();
+            planning = SpendMoves();
+            while (planning.MoveNext()) yield return planning.Current;
             bool pictured = false;
             var secondBattle = game.Battle;
             limit = Time.realtimeSinceStartup + 24;
             while (game.Phase == HoardPhase.Battle && Time.realtimeSinceStartup < limit)
             {
-                if (!pictured && secondBattle.Time >= 2.55f && secondBattle.Guests.Count >= 2)
+                if (!pictured && secondBattle.Time >= 2.5f && secondBattle.Guests.Count >= 2 && MidHop(secondBattle))
                 {
+                    RequireAtlasSprites();
                     yield return new WaitForEndOfFrame();
                     Capture("Docs/Playtest/battle-1080x1920.png");
                     pictured = true;
@@ -145,36 +163,38 @@ namespace HamsterHoard
             var wall = new Cell(7, 7);
             game.Board[wall] = new Tile(Snack.Walnut, 1);
             game.View.DrawBoard(game.Board);
-            for (int lane = 0; lane < 8; lane++)
-            {
-                var arrow = game.View.Lanes[lane].Arrow;
-                Require(arrow.enabled == (lane == 0 || lane == 3 || lane == 7), "Only configured lanes show arrows");
-                Require(arrow.rectTransform.anchoredPosition == HoardView.GuestFoot(lane, HoardBattle.StartY),
-                    "Preview shares spawn coordinates");
-            }
-            game.View.StartBattle.onClick.Invoke();
+            planning = SpendMoves();
+            while (planning.MoveNext()) yield return planning.Current;
             var edgeBattle = game.Battle;
             var seen = new Dictionary<int, (int Lane, float Y)>();
             var edgeLeaks = new HashSet<int>();
             int wallBreaks = 0;
             bool held = false, followed = false, continued = false, exactLeaks = true, castleReacted = false;
+            bool hopped = false, landingSquash = false;
             edgeBattle.WallBroken += cell => { if (cell.Equals(wall)) wallBreaks++; };
-            edgeBattle.Stolen += (guest, count) =>
+            edgeBattle.ReachedCastle += guest =>
             {
                 exactLeaks &= edgeLeaks.Add(guest.Order) && guest.Y <= HoardBattle.GoalY &&
-                    game.Stock == game.Level.JarCapacity - edgeLeaks.Count && count == 1 &&
-                    Mathf.Abs(game.View.CastleHealth.fillAmount - (float)game.Stock / game.Level.JarCapacity) < .001f;
+                    game.CastleHealth == HoardGame.CastleMaxHealth - edgeLeaks.Count && HeartsMatchHealth();
             };
             limit = Time.realtimeSinceStartup + 75;
             while (game.Phase == HoardPhase.Battle && edgeBattle.Time < 24 && Time.realtimeSinceStartup < limit)
             {
                 castleReacted |= edgeLeaks.Count > 0 && game.View.Castle.color != Color.white;
-                foreach (Guest guest in edgeBattle.Guests)
+                for (int i = 0; i < edgeBattle.Guests.Count; i++)
                 {
+                    Guest guest = edgeBattle.Guests[i];
+                    var unit = game.View.Guests[i];
                     if (seen.TryGetValue(guest.Order, out var last))
                         Require(guest.Lane == last.Lane && guest.Y <= last.Y, "Enemy moves up and holds its spawn lane");
                     else
-                        Require(Mathf.Abs(guest.Y - HoardBattle.StartY) < .07f, "Spawn at the lower forecast");
+                        Require(Mathf.Abs(guest.Y - HoardBattle.StartY) < .07f && unit.Body.color.a == 0,
+                            "Spawn starts inside the burrow");
+                    float age = edgeBattle.Time - guest.SpawnedAt;
+                    float lift = unit.Body.rectTransform.anchoredPosition.y - unit.Rest.y;
+                    hopped |= age < HoardView.EntryHopDuration && lift > 14 && unit.Body.rectTransform.localScale.y > 1.04f;
+                    landingSquash |= age > HoardView.EntryHopDuration * .55f && age < HoardView.EntryHopDuration &&
+                        unit.Body.rectTransform.localScale.y < .97f;
                     seen[guest.Order] = (guest.Lane, guest.Y);
                     if (guest.Lane != 7) continue;
                     held |= guest.Queued && Mathf.Abs(guest.Y - (wall.Row + .49f)) < .001f;
@@ -183,15 +203,109 @@ namespace HamsterHoard
                 }
                 yield return null;
             }
-            Require(seen.Count == 4 && edgeBattle.Complete && held && followed && continued && wallBreaks == 1,
+            Require(seen.Count == 4 && edgeBattle.Complete && held && followed && continued && hopped && landingSquash && wallBreaks == 1,
                 $"Edge wave at {edgeBattle.Time:0.00}s, spawns {seen.Count}, blocks {held}, queues {followed}, resumes {continued}, breaks {wallBreaks}");
             Require(exactLeaks && edgeLeaks.Count == 3 && castleReacted,
                 "Both outside lanes reach the top and trigger castle feedback and one inventory deduction per enemy");
+
+            testLevel.Waves[0] = new Wave("Five castle hits",
+                new Arrival(0, 0, Neighbor.Raccoon, 1, 0),
+                new Arrival(0, 7, Neighbor.Mouse, 4, 0));
+            Restart();
+            planning = SpendMoves();
+            while (planning.MoveNext()) yield return planning.Current;
+            HoardBattle lastBattle = game.Battle;
+            lastBattle.Tick(.01f);
+            Guest lastGuest = lastBattle.Guests[lastBattle.Guests.Count - 1];
+            foreach (Guest guest in lastBattle.Guests)
+            {
+                if (guest != lastGuest) guest.Y = HoardBattle.GoalY + .01f;
+                guest.Called = true;
+            }
+            int hits = 0;
+            lastBattle.ReachedCastle += _ =>
+            {
+                hits++;
+                Require(game.CastleHealth == 5 - hits && HeartsMatchHealth(),
+                    "Every enemy dims one heart and all five remain visible");
+            };
+            lastBattle.Tick(.05f);
+            Require(hits == 4 && game.Phase == HoardPhase.Battle, "The castle stays in battle at one heart");
+            yield return new WaitForEndOfFrame();
+            Capture(Work + ".one-heart.png");
+            lastGuest.Y = HoardBattle.GoalY + .01f;
+            lastBattle.Tick(.05f);
+            Require(hits == 5 && game.Phase == HoardPhase.Lost, "Five hits cause defeat");
             RestoreLevel();
             Restart();
-            Require(game.WaveIndex == 0 && game.Stock == game.Level.JarCapacity && game.Battle == null &&
+            Require(game.WaveIndex == 0 && game.CastleHealth == 5 && HeartsMatchHealth() && game.Battle == null &&
                     game.View.Pieces[new Cell(2, 3).Index].Body.sprite.name == "Tower_Cookie_Lv01_SpoonLauncher",
                 "Menu restart restores the initial wave, stock and official sprites");
+        }
+
+        bool HeartsMatchHealth()
+        {
+            var hearts = game.View.Hearts;
+            if (hearts.Length != HoardGame.CastleMaxHealth) return false;
+            for (int i = 0; i < hearts.Length; i++)
+            {
+                var heart = hearts[i];
+                if (!heart.isActiveAndEnabled || heart.color.a <= 0 || (heart.color == Color.white) != (i < game.CastleHealth))
+                    return false;
+            }
+            return true;
+        }
+
+        static bool MidHop(HoardBattle battle)
+        {
+            foreach (Guest guest in battle.Guests)
+            {
+                float age = battle.Time - guest.SpawnedAt;
+                if (age > HoardView.EntryHopDuration * .35f && age < HoardView.EntryHopDuration * .65f) return true;
+            }
+            return false;
+        }
+
+        IEnumerator SpendMoves()
+        {
+            while (game.CanInteract)
+            {
+                var (from, to) = FindQuietSwap();
+                int remaining = game.Swaps;
+                Drag(from, to);
+                Require(game.Phase == HoardPhase.Resolve && game.Swaps == remaining - 1 && !game.CanInteract,
+                    "Spending a move locks the board until the swap settles");
+                float limit = Time.realtimeSinceStartup + 5;
+                while (game.Phase == HoardPhase.Resolve && Time.realtimeSinceStartup < limit) yield return null;
+                Require(game.Phase == (remaining == 1 ? HoardPhase.Battle : HoardPhase.Prepare),
+                    "Invasion triggers only when the final move has settled");
+            }
+        }
+
+        (Cell, Cell) FindQuietSwap()
+        {
+            for (int i = 0; i < HoardBoard.Count; i++)
+            {
+                Cell source = Cell.FromIndex(i);
+                foreach (Cell target in new[] { new Cell(source.Row, source.Col + 1), new Cell(source.Row + 1, source.Col) })
+                {
+                    if (!target.Valid || game.Board[source].Level > 0 || game.Board[target].Level > 0 ||
+                        !game.Board.TrySwap(source, target)) continue;
+                    bool quiet = game.Board.FindMatches().Count == 0;
+                    game.Board.TrySwap(target, source);
+                    if (quiet) return (source, target);
+                }
+            }
+            throw new InvalidOperationException("No quiet swap found in the playtest board");
+        }
+
+        void RequireAtlasSprites()
+        {
+            Texture2D atlas = game.View.FieldMat.sprite.texture;
+            Texture2D burrow = game.View.EntryHoles[0].sprite.texture;
+            foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+                Require(!image.sprite || image.sprite.texture == atlas || image.sprite.texture == burrow,
+                    "Unexpected sprite in " + image.name);
         }
 
         void Restart()

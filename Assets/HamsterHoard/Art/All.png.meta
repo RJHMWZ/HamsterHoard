@@ -849,6 +849,48 @@ TextureImporter:
       indices: 
       edges: []
       weights: []
+    - serializedVersion: 2
+      name: BloodIcon
+      rect:
+        serializedVersion: 2
+        x: 742
+        y: 423
+        width: 99
+        height: 89
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 02e9756f155bd9942a762f54e8038f2f
+      internalID: -704165731
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: MoveUI
+      rect:
+        serializedVersion: 2
+        x: 883
+        y: 417
+        width: 159
+        height: 110
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4a288a4a32876d845b2bf9446bace0e1
+      internalID: 533055632
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline: []
     physicsShape: []
     bones: []
@@ -873,6 +915,7 @@ TextureImporter:
       Barrier_Walnut_Lv02_DoubleShellGate: -123508685
       Barrier_Walnut_Lv03_Fortress: 1371751566
       Base_SnackCastle: 1121021398
+      BloodIcon: -704165731
       Board_Green_8x8: 967064843
       Chest_Lv01_CookieBox: 1434199172
       Chest_Lv02_JamChest: 150077985
@@ -890,6 +933,7 @@ TextureImporter:
       Hero_Hamster_Strict: 1293453424
       Hero_Hamster_Surprised: -1769558393
       Hero_Hamster_Worried: -600848097
+      MoveUI: 533055632
       Snack_Cookie: -636685778
       Snack_Jelly: 1481704406
       Snack_SunflowerSeed: 1882919395
