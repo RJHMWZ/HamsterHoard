@@ -61,18 +61,14 @@ namespace HamsterHoard
         bool Local(PointerEventData input, out Vector2 local) =>
             RectTransformUtility.ScreenPointToLocalPointInRectangle(area, input.position, input.pressEventCamera, out local);
 
-        Cell At(Vector2 local)
-        {
-            Rect rect = area.rect;
-            if (!rect.Contains(local)) return new Cell(-1, -1);
-            return new Cell(Mathf.FloorToInt((rect.yMax - local.y) / (rect.height / HoardBoard.Rows)),
-                            Mathf.FloorToInt((local.x - rect.xMin) / (rect.width / HoardBoard.Cols)));
-        }
+        Cell At(Vector2 local) => HoardView.CellAt(local + area.anchoredPosition);
 
         Cell Destination(Vector2 local)
         {
             Vector2 delta = local - origin;
-            if (Mathf.Max(Mathf.Abs(delta.x), Mathf.Abs(delta.y)) < area.rect.width / HoardBoard.Cols * DragDistance)
+            Rect cell = HoardView.CellRect(source);
+            delta = new Vector2(delta.x / cell.width, delta.y / cell.height);
+            if (Mathf.Max(Mathf.Abs(delta.x), Mathf.Abs(delta.y)) < DragDistance)
                 return source;
             return Mathf.Abs(delta.x) >= Mathf.Abs(delta.y)
                 ? new Cell(source.Row, source.Col + (delta.x > 0 ? 1 : -1))

@@ -9,7 +9,6 @@ namespace HamsterHoard
     public sealed class HoardGame : MonoBehaviour
     {
         const string GuideKey = "HamsterHoard.Guide";
-        const string RecordKey = "HamsterHoard.Record";
         public HoardLevel Level;
         public HoardView View;
         public HoardPointer Pointer;
@@ -21,13 +20,11 @@ namespace HamsterHoard
         public int WaveIndex { get; private set; }
         public int Stock { get; private set; }
         public int Swaps { get; private set; }
-        public int Record { get; private set; }
         public int Guide { get; private set; }
         public Cell? Selected { get; private set; }
         public Perk[] Hand { get; private set; }
         public bool CanInteract => Phase == HoardPhase.Prepare && !Paused && Swaps > 0;
         public Wave Wave => Level.Waves[WaveIndex];
-        public string Notice { get; private set; }
         System.Random cardRandom;
         int rewardUsed;
 
@@ -93,12 +90,10 @@ namespace HamsterHoard
             rewardUsed = 0;
             Swaps = Level.BaseSwaps;
             Stock = Level.JarCapacity;
-            Record = PlayerPrefs.GetInt(RecordKey);
             Perks = new PerkSet();
             Board = Level.OpeningBoard(guide ? HoardLevel.DefaultSeed : Level.Seed);
             cardRandom = new System.Random(Level.Seed ^ 0x6A4C19F1);
             Guide = guide ? 1 : 0;
-            Notice = null;
             Phase = HoardPhase.Prepare;
             ClearInteraction();
             View.ResetView();
@@ -147,7 +142,6 @@ namespace HamsterHoard
             Board.TrySwap(source, target);
             Swaps--;
             Phase = HoardPhase.Resolve;
-            Notice = null;
             ClearInteraction();
             Refresh(false);
             sequence = ResolveSwap(source, target, oldSource, oldTarget);
@@ -160,7 +154,7 @@ namespace HamsterHoard
             float until = View.Clock + .16f;
             while (View.Clock < until) yield return null;
             View.DrawBoard(Board);
-            IEnumerator settle = Settle(target, source, Guide == 1, false);
+            IEnumerator settle = Settle(target, source, Guide == 1);
             while (settle.MoveNext()) yield return null;
             if (Guide == 1 || Guide == 2) Guide++;
             Phase = HoardPhase.Prepare;
@@ -168,7 +162,7 @@ namespace HamsterHoard
             if (Swaps == 0) BeginBattle();
         }
 
-        IEnumerator Settle(Cell? target, Cell? source, bool guideOpening, bool nextWave)
+        IEnumerator Settle(Cell? target, Cell? source, bool guideOpening)
         {
             int round = 0;
             while (true)
@@ -187,9 +181,6 @@ namespace HamsterHoard
                 List<Cell> filled = Board.Refill(round >= 8 || guideOpening);
                 View.DrawBoard(Board);
                 View.AnimateProducts(matches, filled);
-                if (earned > 0) Notice = nextWave ? $"下波加餐 +{earned} 步" : $"星星糖加餐 +{earned} 步";
-                else if (stars > 0) Notice = "本波加餐已达 2 步";
-                else if (round > 1) Notice = $"连锁合成 ×{round}";
                 Refresh(false);
                 until = View.Clock + .35f;
                 while (View.Clock < until) yield return null;
@@ -207,7 +198,6 @@ namespace HamsterHoard
             if (Paused || Phase != HoardPhase.Prepare || Guide == 1 || Guide == 2) return;
             if (Guide == 3) { Guide = 0; StoreGuide(); }
             Phase = HoardPhase.Battle;
-            Notice = null;
             ClearInteraction();
             Swaps = 0;
             Battle = new HoardBattle(Board, Level, Perks, Wave);
@@ -218,7 +208,7 @@ namespace HamsterHoard
             Battle.Stolen = (guest, count) =>
             {
                 Stock = Mathf.Max(0, Stock - count);
-                View.Theft(guest, count);
+                View.Theft(guest);
                 if (Stock == 0) Phase = HoardPhase.Lost;
                 Refresh();
             };
@@ -229,12 +219,6 @@ namespace HamsterHoard
         {
             Battle = null;
             View.ClearBattle();
-            if (WaveIndex + 1 > Record)
-            {
-                Record = WaveIndex + 1;
-                PlayerPrefs.SetInt(RecordKey, Record);
-                PlayerPrefs.Save();
-            }
             if (WaveIndex + 1 == Level.Waves.Length)
             {
                 Phase = HoardPhase.Won;
@@ -242,7 +226,6 @@ namespace HamsterHoard
                 return;
             }
             Phase = HoardPhase.Results;
-            Notice = "守住了！仓鼠正在收拾货架…";
             sequence = FinishWave();
             Refresh();
         }
@@ -280,7 +263,6 @@ namespace HamsterHoard
             WaveIndex++;
             rewardUsed = 0;
             Swaps = Level.BaseSwaps + (Perks.Has(Perk.MoreSwaps) ? 1 : 0);
-            Notice = null;
             Phase = HoardPhase.Resolve;
             List<Cell> filled = Board.Refill(false);
             Refresh();
@@ -289,7 +271,7 @@ namespace HamsterHoard
             {
                 float until = View.Clock + .2f;
                 while (View.Clock < until) yield return null;
-                IEnumerator settle = Settle(null, null, false, true);
+                IEnumerator settle = Settle(null, null, false);
                 while (settle.MoveNext()) yield return null;
             }
             Phase = HoardPhase.Prepare;

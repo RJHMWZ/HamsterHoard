@@ -14,16 +14,18 @@ namespace HamsterHoard
 
     public sealed class Shot
     {
+        public const float MuzzleOffset = .20f;
         public Snack Kind;
         public Guest Target;
         public DeviceStats Stats;
-        public Cell Source;
-        public float X, Y, LaunchDistance, Traveled;
+        public float X, Y, LaunchDistance, Traveled, DirectionX, DirectionY;
     }
 
     public sealed class HoardBattle
     {
-        public const float StartY = -.62f, GoalY = 7.08f;
+        // Y is measured in board rows. Row zero is the top row.
+        public const float StartY = HoardBoard.Rows - 1 + 1.45f, GoalY = -.75f;
+        const float SummonY = HoardBoard.Rows - 1 - 3.25f;
         readonly HoardBoard board;
         readonly HoardLevel level;
         readonly PerkSet perks;
@@ -81,13 +83,14 @@ namespace HamsterHoard
             movement.Clear();
             movement.AddRange(guests);
             movement.Sort(FrontFirst);
-            Guest[] queued = laneFront;
-            Array.Clear(queued, 0, queued.Length);
+            Array.Clear(laneFront, 0, laneFront.Length);
             foreach (Guest guest in movement)
             {
-                Move(guest, queued[guest.Lane], delta);
-                if (guest.Queued) queued[guest.Lane] = guest;
-                if (Interrupted?.Invoke() == true) return;
+                Move(guest, laneFront[guest.Lane], delta);
+                if (guest.Alive) laneFront[guest.Lane] = guest;
+                if (Interrupted?.Invoke() != true) continue;
+                guests.RemoveAll(enemy => !enemy.Alive);
+                return;
             }
             FireDevices(delta);
             for (int i = 0; i < shots.Count;)
@@ -101,50 +104,47 @@ namespace HamsterHoard
         readonly Guest[] laneFront = new Guest[HoardBoard.Cols];
         static int FrontFirst(Guest a, Guest b)
         {
-            int comparison = b.Y.CompareTo(a.Y);
+            int comparison = a.Y.CompareTo(b.Y);
             return comparison != 0 ? comparison : a.Order.CompareTo(b.Order);
         }
 
-        void Move(Guest guest, Guest queued, float delta)
+        void Move(Guest guest, Guest leader, float delta)
         {
             EnemyStats stats = level.Neighbors[(int)guest.Kind];
             guest.HitPulse = Math.Max(0, guest.HitPulse - delta);
             if (Time >= guest.SlowUntil) guest.Slow = 0;
-            float next = guest.Y + stats.Speed * Math.Max(.35f, 1 - guest.Slow) * delta;
+            float next = guest.Y - stats.Speed * Math.Max(.35f, 1 - guest.Slow) * delta;
             guest.Queued = false;
 
-            if (queued != null && next > queued.Y - .53f)
+            if (leader != null && next < leader.Y + .53f)
             {
-                next = Math.Max(guest.Y, queued.Y - .53f);
-                guest.Queued = true;
+                next = Math.Min(guest.Y, leader.Y + .53f);
+                guest.Queued = leader.Queued || next == guest.Y;
             }
-            else
+            for (int row = HoardBoard.Rows - 1; row >= 0; row--)
             {
-                for (int row = 0; row < HoardBoard.Rows; row++)
+                var cell = new Cell(row, guest.Lane);
+                float stop = row + .49f;
+                if (durability[cell.Index] <= 0 || guest.Y < stop || next > stop) continue;
+                next = stop;
+                guest.Queued = true;
+                durability[cell.Index] -= stats.Bite * delta;
+                if (durability[cell.Index] <= 0)
                 {
-                    var cell = new Cell(row, guest.Lane);
-                    float stop = row - .49f;
-                    if (durability[cell.Index] <= 0 || guest.Y > stop || next < stop) continue;
-                    next = stop;
-                    guest.Queued = true;
-                    durability[cell.Index] -= stats.Bite * delta;
-                    if (durability[cell.Index] <= 0)
-                    {
-                        board[cell] = default;
-                        WallBroken?.Invoke(cell);
-                    }
-                    break;
+                    board[cell] = default;
+                    WallBroken?.Invoke(cell);
                 }
+                break;
             }
 
             guest.Y = next;
-            if (guest.Kind == Neighbor.Raccoon && !guest.Called && next >= 3.25f)
+            if (guest.Kind == Neighbor.Raccoon && !guest.Called && next <= SummonY)
             {
                 guest.Called = true;
                 if (guest.Lane > 0) pending.Add(new Arrival(Time + .35f, guest.Lane - 1, Neighbor.Mouse, 1, 0));
                 if (guest.Lane + 1 < HoardBoard.Cols) pending.Add(new Arrival(Time + .6f, guest.Lane + 1, Neighbor.Mouse, 1, 0));
             }
-            if (next < GoalY) return;
+            if (next > GoalY) return;
             guest.Leaked = true;
             Stolen?.Invoke(guest, stats.Theft);
         }
@@ -169,7 +169,6 @@ namespace HamsterHoard
                 }
                 if (target == null && side == null) continue;
                 cooldown[i] = stats.Interval;
-                Fired?.Invoke(cell, target ?? side);
                 if (target != null) Launch(tile.Kind, stats, cell, target);
                 if (side != null)
                 {
@@ -193,8 +192,14 @@ namespace HamsterHoard
         void Launch(Snack kind, DeviceStats stats, Cell cell, Guest target)
         {
             float dx = target.Lane - cell.Col, dy = target.Y - cell.Row;
-            shots.Add(new Shot { Kind = kind, Stats = stats, Source = cell, X = cell.Col, Y = cell.Row, Target = target,
-                LaunchDistance = (float)Math.Sqrt(dx * dx + dy * dy) });
+            float distance = (float)Math.Sqrt(dx * dx + dy * dy);
+            float directionX = distance > 0 ? dx / distance : 0;
+            float directionY = distance > 0 ? dy / distance : 1;
+            float offset = Math.Min(Shot.MuzzleOffset, distance);
+            shots.Add(new Shot { Kind = kind, Stats = stats, Target = target,
+                X = cell.Col + directionX * offset, Y = cell.Row + directionY * offset,
+                DirectionX = directionX, DirectionY = directionY, LaunchDistance = distance - offset });
+            Fired?.Invoke(cell, target);
         }
 
         bool MoveShot(Shot shot, float delta)
@@ -206,8 +211,10 @@ namespace HamsterHoard
             float limit = shot.Stats.ShotSpeed * delta;
             if (distance > limit)
             {
-                shot.X += dx * limit / distance;
-                shot.Y += dy * limit / distance;
+                shot.DirectionX = dx / distance;
+                shot.DirectionY = dy / distance;
+                shot.X += shot.DirectionX * limit;
+                shot.Y += shot.DirectionY * limit;
                 shot.Traveled += limit;
                 return false;
             }

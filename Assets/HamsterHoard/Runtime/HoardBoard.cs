@@ -37,7 +37,7 @@ namespace HamsterHoard
 
     public sealed class HoardBoard
     {
-        public const int Rows = 7, Cols = 6, Count = Rows * Cols;
+        public const int Rows = 8, Cols = 8, Count = Rows * Cols;
         public static readonly Cell GuideSource = new Cell(4, 2), GuideTarget = new Cell(3, 2);
         public static readonly Cell GuideMove = new Cell(3, 3);
         readonly Tile[,] cells = new Tile[Rows, Cols];

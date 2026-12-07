@@ -14,8 +14,10 @@ namespace HamsterHoard
             if (!sprite) return;
             Foot.anchoredPosition = foot;
             Body.sprite = sprite;
-            Body.rectTransform.sizeDelta = new Vector2(size, size * sprite.rect.height / sprite.rect.width);
+            float height = size * sprite.rect.height / sprite.rect.width;
+            Body.rectTransform.sizeDelta = new Vector2(size, height);
             Rest = new Vector2(0, -footInset);
+            Health.rectTransform.anchoredPosition = new Vector2(-17, height - footInset + 6);
             Shadow.rectTransform.sizeDelta = new Vector2(size * (raised ? 1.13f : .96f), size * .66f);
             Shadow.color = new Color(1, 1, 1, raised ? .85f : .55f);
         }

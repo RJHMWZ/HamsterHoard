@@ -17,8 +17,11 @@ namespace HamsterHoard
         public SnackArt Seed, Cookie, Jelly, Walnut, Star;
         public Sprite Hamster, HamsterHug, Jar, JarFill, Backdrop, Panel, Outline, Spark;
         public Sprite FieldMat, EntryArrow, LaneTrace, ContactShadow;
+        public Sprite Castle, Flag;
+        public Sprite[] Chests;
         public Sprite BuildFoot, Muzzle, JellyRing;
         public Sprite Mouse, Squirrel, Turtle, Raccoon;
+        public Sprite[] MouseRunUp;
 
         public SnackArt Family(Snack kind)
         {
@@ -43,11 +46,17 @@ namespace HamsterHoard
             return art.Snack ? art.Snack : Spark;
         }
 
-        public Sprite Enemy(Neighbor neighbor)
+        public Sprite Enemy(Neighbor neighbor, int runFrame = -1)
         {
             switch (neighbor)
             {
-                case Neighbor.Mouse: return Mouse;
+                case Neighbor.Mouse:
+                    if (runFrame >= 0 && MouseRunUp != null && MouseRunUp.Length > 0)
+                    {
+                        Sprite frame = MouseRunUp[runFrame % MouseRunUp.Length];
+                        if (frame) return frame;
+                    }
+                    return Mouse;
                 case Neighbor.Squirrel: return Squirrel;
                 case Neighbor.Turtle: return Turtle;
                 default: return Raccoon;
