@@ -432,9 +432,12 @@ namespace HamsterHoard
                 float squash = guest.HitPulse > 0 ? Mathf.Sin(guest.HitPulse / .19f * Mathf.PI) * .19f : 0;
                 view.Pose(new Vector2(0, step), new Vector2(1 + squash, 1 - squash),
                     mouse || guest.Queued ? 0 : Mathf.Sin(phase * .5f) * 5);
-                view.Health.enabled = guest.Health < guest.MaxHealth || guest.Kind == Neighbor.Raccoon;
-                view.Health.color = guest.Slow > 0 ? Hex(0x57A88A) : Hex(0xC16453);
-                view.Health.fillAmount = Mathf.Clamp01(guest.Health / guest.MaxHealth);
+                view.Health.enabled = !mouse && (guest.Health < guest.MaxHealth || guest.Kind == Neighbor.Raccoon);
+                if (view.Health.enabled)
+                {
+                    view.Health.color = guest.Slow > 0 ? Hex(0x57A88A) : Hex(0xC16453);
+                    view.Health.fillAmount = Mathf.Clamp01(guest.Health / guest.MaxHealth);
+                }
                 view.SlowRing.enabled = guest.Slow > 0 && view.SlowRing.sprite;
                 view.Body.color = guest.HitPulse > .11f ? Hex(0xFFECCE) : Color.white;
             }
