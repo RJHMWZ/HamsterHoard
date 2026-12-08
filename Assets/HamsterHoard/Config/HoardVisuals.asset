@@ -56,3 +56,7 @@ MonoBehaviour:
   - {fileID: 1684021523, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
   - {fileID: -153338894, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
   - {fileID: -1910153497, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  MergeSounds:
+  - {fileID: 8300000, guid: 5fa6d9179d044da89607369ac7f81ea8, type: 3}
+  - {fileID: 8300000, guid: 03e3887fa8a4454499a670a60459407a, type: 3}
+  - {fileID: 8300000, guid: fafaa7cfaa3c4f0e9339d233891529a9, type: 3}

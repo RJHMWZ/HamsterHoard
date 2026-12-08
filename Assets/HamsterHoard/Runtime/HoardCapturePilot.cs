@@ -58,6 +58,12 @@ namespace HamsterHoard
             game.View.Enter.onClick.Invoke();
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
             Require(game.View.Panels.DayLabel.text == "第一天", "The first day has no subtitle");
+            if (mode == "merge")
+            {
+                IEnumerator merges = RequireMergeFeedback();
+                while (merges.MoveNext()) yield return merges.Current;
+                yield break;
+            }
             if (mode == "endless")
             {
                 IEnumerator endless = RequireEndlessTransition();
@@ -354,6 +360,52 @@ namespace HamsterHoard
                 "Restart returns to the first day and retains the record");
         }
 
+        IEnumerator RequireMergeFeedback()
+        {
+            var audio = game.View.GetComponent<AudioSource>();
+            Require(audio && FindObjectOfType<AudioListener>(), "The game scene has a merge audio source and listener");
+            for (int count = 3; count <= 5; count++)
+            {
+                game.Restart(false);
+                for (int i = 0; i < HoardBoard.Count; i++)
+                {
+                    Cell cell = Cell.FromIndex(i);
+                    game.Board[cell] = new Tile((Snack)(1 + (cell.Row + 2 * cell.Col) % 3));
+                }
+
+                var source = new Cell(4, 2);
+                var origin = new Cell(3, 2);
+                game.Board[source] = new Tile(Snack.Walnut);
+                for (int col = 1; col <= count; col++)
+                    if (col != origin.Col) game.Board[new Cell(origin.Row, col)] = new Tile(Snack.Walnut);
+                game.View.DrawBoard(game.Board);
+                if (count == 3)
+                {
+                    var jelly = game.View.Pieces[new Cell(0, 1).Index].Body.rectTransform;
+                    var walnut = game.View.Pieces[source.Index].Body.rectTransform;
+                    Vector2 walnutRest = walnut.anchoredPosition;
+                    game.View.TickEffects(.27f);
+                    Require(!Mathf.Approximately(jelly.localScale.x, jelly.localScale.y) &&
+                        walnut.localScale == Vector3.one && walnut.anchoredPosition.x != walnutRest.x,
+                        "Raw jelly squashes while a walnut rolls in place");
+                }
+
+                int before = game.Swaps;
+                Drag(source, origin);
+                float limit = game.View.Clock + 2;
+                while (game.Board[origin].Level == 0 && game.View.Clock < limit) yield return null;
+                int bonus = count - 3;
+                Require(game.Board[origin].Equals(new Tile(Snack.Walnut, 1)) && game.Swaps == before - 1 + bonus,
+                    $"A real {count}-item match crafts one device and grants {bonus} bonus moves");
+                var label = game.View.EffectsRoot.GetComponentInChildren<UnityEngine.UI.Text>();
+                int rings = Array.FindAll(game.View.Particles, image => image.gameObject.activeSelf && image.sprite == game.View.MergeRing).Length;
+                Require(label && label.text == (bonus == 0 ? "3合" : $"{count}合 +{bonus}步") && rings == bonus,
+                    $"A {count}-item match displays its own text and ring count");
+                Require(audio.clip && audio.clip.name == $"Merge{count}" && audio.isPlaying,
+                    $"A {count}-item match plays its own sound");
+            }
+        }
+
         IEnumerator RequireHamsterExpressions()
         {
             testLevel.Waves[0] = new Wave(new Arrival(0, 1, Neighbor.Mouse, 1, 0), new Arrival(0, 0, Neighbor.Mouse, 1, 0));
@@ -540,7 +592,8 @@ namespace HamsterHoard
             Texture2D atlas = game.View.FieldMat.sprite.texture;
             Texture2D burrow = game.View.EntryHoles[0].sprite.texture;
             foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))
-                Require(!image.sprite || image.sprite == HoardPanels.PanelShape || image.sprite.texture == atlas || image.sprite.texture == burrow,
+                Require(!image.sprite || image.sprite == HoardPanels.PanelShape || image.sprite == game.View.MergeRing ||
+                    image.sprite.texture == atlas || image.sprite.texture == burrow,
                     "Unexpected sprite in " + image.name);
         }
 

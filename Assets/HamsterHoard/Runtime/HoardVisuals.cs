@@ -20,6 +20,7 @@ namespace HamsterHoard
         public Sprite FieldMat, Castle;
         public Sprite[] Chests;
         public Sprite[] MouseRunUp;
+        public AudioClip[] MergeSounds;
 
         public SnackArt Family(Snack kind)
         {

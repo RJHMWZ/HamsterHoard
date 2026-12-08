@@ -54,8 +54,10 @@ namespace HamsterHoard
         readonly List<Effect> effects = new List<Effect>();
         readonly List<ChestReward> chestRewards = new List<ChestReward>();
         readonly List<Image> rewardIcons = new List<Image>();
+        readonly List<Text> mergeLabels = new List<Text>();
         readonly float[] bounce = new float[HoardBoard.Count];
         readonly float[] built = new float[HoardBoard.Count];
+        readonly int[] buildBonus = new int[HoardBoard.Count];
         readonly float[] recoil = new float[HoardBoard.Count];
         readonly Vector2[] fireDirection = new Vector2[HoardBoard.Count];
         readonly float[] slowField = new float[HoardBoard.Count];
@@ -71,10 +73,12 @@ namespace HamsterHoard
         float? stashStartedAt, revealStartedAt;
         internal bool RevealingSnacks => revealStartedAt.HasValue;
         RectTransform rewardLayer;
+        AudioSource mergeAudio;
+        internal Sprite MergeRing { get; private set; }
 
         sealed class Effect
         {
-            public Image Image;
+            public Graphic Graphic;
             public Vector2 From, To;
             public float Start, Duration, ScaleFrom, ScaleTo, Spin;
             public bool Fade, Mirrored;
@@ -99,6 +103,10 @@ namespace HamsterHoard
             Skip.onClick.AddListener(game.SkipGuide);
             Overlay.SetActive(false);
             SetUpChestRewards();
+            mergeAudio = gameObject.AddComponent<AudioSource>();
+            mergeAudio.playOnAwake = false;
+            mergeAudio.volume = .7f;
+            MergeRing = MakeMergeRing();
             Panels = new HoardPanels(this, game);
             FitSafeArea();
         }
@@ -111,6 +119,13 @@ namespace HamsterHoard
         }
 
         void LateUpdate() => FitSafeArea();
+
+        void OnDestroy()
+        {
+            if (!MergeRing) return;
+            Destroy(MergeRing.texture);
+            Destroy(MergeRing);
+        }
 
         void FitSafeArea()
         {
@@ -141,6 +156,8 @@ namespace HamsterHoard
             countPulseAt = -CountPulseTime;
             Swaps.rectTransform.localScale = swapsRestScale;
             foreach (Image icon in rewardIcons) icon.gameObject.SetActive(false);
+            foreach (Text label in mergeLabels) label.gameObject.SetActive(false);
+            if (mergeAudio) mergeAudio.Stop();
             Array.Clear(bounce, 0, bounce.Length);
             Array.Clear(built, 0, built.Length);
             Array.Clear(recoil, 0, recoil.Length);
@@ -448,7 +465,7 @@ namespace HamsterHoard
                 mirrored: tile.IsCookieLauncher && tile.FacesLeft);
         }
 
-        public void AnimateMerges(List<Merge> matches, int round)
+        public void AnimateMerges(List<Merge> matches)
         {
             foreach (Merge match in matches)
                 foreach (Cell cell in match.Cells)
@@ -458,16 +475,98 @@ namespace HamsterHoard
                 }
         }
 
-        public void AnimateProducts(List<Merge> matches, List<Cell> filled)
+        public void AnimateProducts(List<Merge> matches, List<Cell> filled, int round = 1)
         {
             foreach (Cell cell in filled) bounce[cell.Index] = .23f;
-            if (matches == null) return;
+            if (matches == null || matches.Count == 0) return;
+            int strongest = 0;
             foreach (Merge match in matches)
             {
-                var piece = Pieces[match.Origin.Index];
-                built[match.Origin.Index] = .33f;
-                piece.Body.enabled = false;
+                int index = match.Origin.Index, bonus = match.BonusMoves;
+                strongest = Mathf.Max(strongest, bonus);
+                built[index] = .24f;
+                buildBonus[index] = bonus;
+                Pieces[index].Body.enabled = false;
+                AnimateMergeFeedback(match);
             }
+            if (strongest > 0) countPulseAt = Clock;
+            if (Art.MergeSounds != null && strongest < Art.MergeSounds.Length && Art.MergeSounds[strongest])
+            {
+                mergeAudio.clip = Art.MergeSounds[strongest];
+                mergeAudio.pitch = 1 + .035f * Mathf.Min(round - 1, 5);
+                mergeAudio.Play();
+            }
+        }
+
+        void AnimateMergeFeedback(Merge match)
+        {
+            int bonus = match.BonusMoves;
+            Vector2 at = Center(match.Origin.Col, match.Origin.Row);
+            Color tint = bonus == 0 ? Hex(0xFFF4C6) : Hex(0xFFD368);
+            if (bonus > 0)
+            {
+                var ring = Animate(MergeRing, at, at, bonus == 1 ? 74 : 104, .36f, .28f, 1, fade: true);
+                if (ring) ring.color = tint;
+            }
+            if (bonus == 2)
+            {
+                var ring = Animate(MergeRing, at, at, 78, .48f, .14f, 1, fade: true);
+                if (ring) ring.color = Hex(0xFFF4C6);
+            }
+
+            Sprite crumbs = Art.Tile(new Tile(match.Ingredient.Kind));
+            int count = 4 + bonus * 3;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = (i + .35f) * 2 * Mathf.PI / count;
+                float radius = 19 + bonus * 12 + i % 2 * 6;
+                Vector2 end = at + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                var crumb = Animate(crumbs, at, end, 9 + bonus * 2, .29f + bonus * .05f, 1, .25f, 100, true);
+                if (crumb) crumb.color = tint;
+            }
+
+            Text label = TakeMergeLabel();
+            label.text = bonus == 0 ? "3合" : $"{match.Cells.Count}合 +{bonus}步";
+            label.fontSize = 19 + bonus * 2;
+            label.color = tint;
+            Vector2 start = at + Vector2.up * 26;
+            StartEffect(label, start, start + Vector2.up * (15 + bonus * 6), .46f + bonus * .07f, .88f, 1, 0, true, false);
+        }
+
+        Text TakeMergeLabel()
+        {
+            foreach (Text label in mergeLabels)
+                if (!label.gameObject.activeSelf) return label;
+            var text = new GameObject("Merge feedback", typeof(RectTransform), typeof(Text), typeof(Outline)).GetComponent<Text>();
+            text.rectTransform.SetParent(EffectsRoot, false);
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0, 1);
+            text.rectTransform.sizeDelta = new Vector2(150, 33);
+            text.font = Swaps.font;
+            text.fontStyle = FontStyle.Bold;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.raycastTarget = false;
+            var outline = text.GetComponent<Outline>();
+            outline.effectColor = Hex(0x654019);
+            outline.effectDistance = new Vector2(1.4f, -1.4f);
+            mergeLabels.Add(text);
+            return text;
+        }
+
+        static Sprite MakeMergeRing()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float distance = new Vector2(x + .5f - size / 2, y + .5f - size / 2).magnitude;
+                    byte alpha = (byte)(255 * Mathf.Clamp01((3.5f - Mathf.Abs(distance - 27f)) / 2f));
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f);
         }
 
         public void DrawBattle(HoardBattle battle)
@@ -665,23 +764,24 @@ namespace HamsterHoard
                 float t = Mathf.Clamp01((Clock - fx.Start) / fx.Duration);
                 if (t >= 1)
                 {
-                    fx.Image.gameObject.SetActive(false);
+                    fx.Graphic.gameObject.SetActive(false);
                     effects.RemoveAt(i);
                     continue;
                 }
                 float ease = 1 - (1 - t) * (1 - t);
-                RectTransform rect = fx.Image.rectTransform;
+                RectTransform rect = fx.Graphic.rectTransform;
                 rect.anchoredPosition = Vector2.LerpUnclamped(fx.From, fx.To, ease);
                 float scale = Mathf.Lerp(fx.ScaleFrom, fx.ScaleTo, ease);
                 rect.localScale = EffectScale(scale, fx.Mirrored);
                 rect.localEulerAngles = Vector3.forward * (t * fx.Spin);
                 if (fx.Fade)
                 {
-                    Color color = fx.Image.color;
+                    Color color = fx.Graphic.color;
                     color.a = 1 - t;
-                    fx.Image.color = color;
+                    fx.Graphic.color = color;
                 }
             }
+            bool animateIdle = game.Phase == HoardPhase.Prepare || game.Phase == HoardPhase.Resolve;
             for (int i = 0; i < Pieces.Length; i++)
             {
                 HoardUnitView piece = Pieces[i];
@@ -704,8 +804,10 @@ namespace HamsterHoard
                     if (built[i] > .22f || (stashStartedAt.HasValue && game.Board[Cell.FromIndex(i)].IsSlowDevice)) continue;
                     piece.Body.enabled = true;
                     float t = 1 - built[i] / .22f;
-                    float scale = Mathf.Lerp(.69f, 1, t) + Mathf.Sin(t * Mathf.PI) * .2f;
-                    piece.Pose(Vector2.up * Mathf.Sin(t * Mathf.PI) * 8, Vector2.one * scale);
+                    float spring = Mathf.Sin(t * Mathf.PI);
+                    int bonus = buildBonus[i];
+                    float scale = Mathf.Lerp(.69f, 1, t) + spring * (.2f + bonus * .11f);
+                    piece.Pose(Vector2.up * spring * (8 + 4 * bonus), Vector2.one * scale);
                 }
                 else if (recoil[i] > 0)
                 {
@@ -719,6 +821,10 @@ namespace HamsterHoard
                     float lift = Mathf.Sin(bounce[i] / .23f * Mathf.PI) * 7;
                     piece.Pose(Vector2.up * lift, Vector2.one);
                 }
+                else if (animateIdle && piece.gameObject.activeSelf && piece.Body.enabled && piece.transform.parent == GroundUnits)
+                {
+                    PoseIdleSnack(piece, game.Board[Cell.FromIndex(i)].Kind, i);
+                }
             }
             if (RevealingSnacks && Clock >= revealStartedAt.Value + SnackRevealDuration)
             {
@@ -728,6 +834,34 @@ namespace HamsterHoard
             DrawHamsterExpression(game);
             float impact = Mathf.Clamp01(1 - (Clock - lastCastleHit) / .30f);
             Castle.color = Color.Lerp(Color.white, Hex(0xFFC3AA), impact * .7f);
+        }
+
+        void PoseIdleSnack(HoardUnitView piece, Snack kind, int index)
+        {
+            float time = Clock + index * .618f;
+            switch (kind)
+            {
+                case Snack.Seed:
+                    piece.Pose(Vector2.up * Mathf.Sin(time * 2.4f), Vector2.one, 3.2f * Mathf.Sin(time * 2.4f));
+                    break;
+                case Snack.Cookie:
+                    float bob = Mathf.Sin(time * 1.8f);
+                    piece.Pose(Vector2.up * (bob + 1) * 1.3f, Vector2.one, 1.5f * bob);
+                    break;
+                case Snack.Jelly:
+                    float wobble = .047f * Mathf.Sin(time * 3.3f);
+                    piece.Pose(Vector2.zero, new Vector2(1 + wobble, 1 - wobble));
+                    break;
+                case Snack.Walnut:
+                    float roll = Mathf.Sin(time * 1.9f);
+                    piece.Pose(Vector2.right * (1.7f * roll), Vector2.one, -3.6f * roll);
+                    break;
+                case Snack.SwapBox:
+                    float shake = (time % 4.5f) / .45f;
+                    float knock = shake < 1 ? Mathf.Sin(shake * 4 * Mathf.PI) * (1 - shake) : 0;
+                    piece.Pose(Vector2.up * Mathf.Abs(knock) * 2.5f, Vector2.one, 4 * knock);
+                    break;
+            }
         }
 
         void DrawHamsterExpression(HoardGame state)
@@ -779,19 +913,25 @@ namespace HamsterHoard
             foreach (Image image in Particles)
             {
                 if (image.gameObject.activeSelf) continue;
-                image.gameObject.SetActive(true);
                 SetSprite(image, sprite);
                 image.color = Color.white;
-                RectTransform rect = image.rectTransform;
-                rect.sizeDelta = new Vector2(size, size * sprite.rect.height / sprite.rect.width);
-                rect.anchoredPosition = from;
-                rect.localScale = EffectScale(scaleFrom, mirrored);
-                rect.localEulerAngles = Vector3.zero;
-                effects.Add(new Effect { Image = image, From = from, To = to, Start = Clock, Duration = duration,
-                    ScaleFrom = scaleFrom, ScaleTo = scaleTo, Spin = spin, Fade = fade, Mirrored = mirrored });
+                image.rectTransform.sizeDelta = new Vector2(size, size * sprite.rect.height / sprite.rect.width);
+                StartEffect(image, from, to, duration, scaleFrom, scaleTo, spin, fade, mirrored);
                 return image;
             }
             return null;
+        }
+
+        void StartEffect(Graphic graphic, Vector2 from, Vector2 to, float duration,
+            float scaleFrom, float scaleTo, float spin, bool fade, bool mirrored)
+        {
+            RectTransform rect = graphic.rectTransform;
+            rect.anchoredPosition = from;
+            rect.localScale = EffectScale(scaleFrom, mirrored);
+            rect.localEulerAngles = Vector3.zero;
+            graphic.gameObject.SetActive(true);
+            effects.Add(new Effect { Graphic = graphic, From = from, To = to, Start = Clock, Duration = duration,
+                ScaleFrom = scaleFrom, ScaleTo = scaleTo, Spin = spin, Fade = fade, Mirrored = mirrored });
         }
 
         static void SetSprite(Image image, Sprite sprite) { image.enabled = sprite; image.sprite = sprite; }

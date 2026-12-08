@@ -48,6 +48,7 @@ namespace HamsterHoard
         public readonly List<Cell> Cells;
         public readonly Cell Origin;
         public readonly Tile Ingredient;
+        internal int BonusMoves => Math.Min(2, Cells.Count - 3);
         public Merge(List<Cell> cells, Cell origin, Tile ingredient)
         { Cells = cells; Origin = origin; Ingredient = ingredient; }
     }

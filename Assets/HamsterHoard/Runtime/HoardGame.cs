@@ -215,15 +215,16 @@ namespace HamsterHoard
                 List<Merge> matches = Board.FindMatches(round == 0 ? target : null, round == 0 ? source : null);
                 if (matches.Count == 0) yield break;
                 round++;
-                View.AnimateMerges(matches, round);
+                View.AnimateMerges(matches);
                 float until = View.Clock + .22f;
                 while (View.Clock < until) yield return null;
 
                 Board.Commit(matches);
+                foreach (Merge match in matches) Swaps += match.BonusMoves;
                 RecordDevices();
                 List<Cell> filled = Board.Refill(round >= 8 || guideOpening);
                 View.DrawBoard(Board);
-                View.AnimateProducts(matches, filled);
+                View.AnimateProducts(matches, filled, round);
                 Refresh(false);
                 until = View.Clock + .35f;
                 while (View.Clock < until) yield return null;
