@@ -24,15 +24,13 @@ MonoBehaviour:
     Kind: 4
     Level: 2
   Waves:
-  - Name: "\u7B2C\u4E00\u7F15\u9999\u6C14"
-    Arrivals:
+  - Arrivals:
     - Time: 0.35
       Lane: 3
       Kind: 0
       Count: 3
       Interval: 1.65
-  - Name: "\u4E24\u8FB9\u90FD\u6709\u4EBA"
-    Arrivals:
+  - Arrivals:
     - Time: 0.35
       Lane: 3
       Kind: 0
@@ -43,8 +41,7 @@ MonoBehaviour:
       Kind: 0
       Count: 2
       Interval: 1.2
-  - Name: "\u677E\u9F20\u5FEB\u9012"
-    Arrivals:
+  - Arrivals:
     - Time: 0.45
       Lane: 3
       Kind: 1
@@ -55,8 +52,7 @@ MonoBehaviour:
       Kind: 0
       Count: 3
       Interval: 1.05
-  - Name: "\u6162\u541E\u541E\u4E5F\u8981\u5403"
-    Arrivals:
+  - Arrivals:
     - Time: 0.55
       Lane: 2
       Kind: 2
@@ -67,8 +63,7 @@ MonoBehaviour:
       Kind: 0
       Count: 3
       Interval: 1
-  - Name: "\u66F2\u5947\u95FB\u9999\u56E2"
-    Arrivals:
+  - Arrivals:
     - Time: 0.6
       Lane: 3
       Kind: 0
@@ -79,8 +74,7 @@ MonoBehaviour:
       Kind: 1
       Count: 3
       Interval: 1
-  - Name: "\u8F6E\u6D41\u6572\u95E8"
-    Arrivals:
+  - Arrivals:
     - Time: 0.4
       Lane: 2
       Kind: 0
@@ -101,8 +95,7 @@ MonoBehaviour:
       Kind: 0
       Count: 2
       Interval: 0.7
-  - Name: "\u786C\u58F3\u4E0E\u5FEB\u817F"
-    Arrivals:
+  - Arrivals:
     - Time: 0.35
       Lane: 3
       Kind: 2
@@ -118,8 +111,7 @@ MonoBehaviour:
       Kind: 1
       Count: 3
       Interval: 1.05
-  - Name: "\u80D6\u6D63\u718A\u5F00\u5E2D"
-    Arrivals:
+  - Arrivals:
     - Time: 0.8
       Lane: 3
       Kind: 3

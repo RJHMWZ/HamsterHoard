@@ -11,7 +11,7 @@ namespace HamsterHoard
     {
         public const string Work = "Temp/HoardPlaytest";
         const string Guide = "HamsterHoard.Guide";
-        int originalGuide;
+        int originalGuide, originalBestWave;
         readonly int[] originalUnlocks = new int[(int)Snack.SwapBox];
         bool prefsCaptured;
         HoardGame game;
@@ -21,6 +21,7 @@ namespace HamsterHoard
         {
             string mode = File.ReadAllText(Work + ".mode").Trim();
             originalGuide = PlayerPrefs.GetInt(Guide, -1);
+            originalBestWave = PlayerPrefs.GetInt(HoardGame.BestWaveKey, -1);
             for (int i = 0; i < originalUnlocks.Length; i++)
                 originalUnlocks[i] = PlayerPrefs.GetInt(HoardGame.CodexKey + (Snack)(i + 1), -1);
             prefsCaptured = true;
@@ -51,11 +52,18 @@ namespace HamsterHoard
 
         IEnumerator Run(string mode)
         {
-            int height = mode == "narrow" ? 2362 : 1920;
+            int height = mode == "narrow" || mode == "endless" ? 2362 : 1920;
             Require(Screen.width == 1080 && Screen.height == height, "Game View preset");
             Require(game.Phase == HoardPhase.Home && game.View.Home.activeSelf, "Normal scene entrance");
             game.View.Enter.onClick.Invoke();
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
+            Require(game.View.Panels.DayLabel.text == "第一天", "The first day has no subtitle");
+            if (mode == "endless")
+            {
+                IEnumerator endless = RequireEndlessTransition();
+                while (endless.MoveNext()) yield return endless.Current;
+                yield break;
+            }
             var launcher = new Cell(2, 4);
             Require(game.Board[launcher].Kind == Snack.Cookie && game.Board[launcher].Level == 1 &&
                     game.Board[new Cell(5, 4)].Kind == Snack.Walnut && game.Board[new Cell(5, 4)].Level == 2 &&
@@ -142,7 +150,8 @@ namespace HamsterHoard
             firstBattle.Fired += _ => firstFired = true;
             limit = Time.realtimeSinceStartup + 20;
             while (game.WaveIndex == 0 && Time.realtimeSinceStartup < limit) yield return null;
-            Require(firstFired && game.WaveIndex == 1 && game.Phase == HoardPhase.Prepare, "Real fire and advance into wave two");
+            Require(firstFired && game.WaveIndex == 1 && game.Phase == HoardPhase.Prepare &&
+                game.View.Panels.DayLabel.text == "第二天", "Real fire and advance into the second day");
             if (mode == "narrow") yield break;
 
             planning = SpendMoves();
@@ -173,7 +182,7 @@ namespace HamsterHoard
             originalLevel = game.Level;
             testLevel = Instantiate(originalLevel);
             testLevel.Waves = (Wave[])originalLevel.Waves.Clone();
-            testLevel.Waves[0] = new Wave("Edge lanes",
+            testLevel.Waves[0] = new Wave(
                 new Arrival(.12f, 0, Neighbor.Mouse, 1, 0),
                 new Arrival(.12f, 3, Neighbor.Mouse, 1, 0),
                 new Arrival(.12f, 7, Neighbor.Mouse, 2, .8f));
@@ -228,7 +237,7 @@ namespace HamsterHoard
             Require(exactLeaks && edgeLeaks.Count == 3 && castleReacted,
                 "Both outside lanes reach the top and trigger castle feedback and one inventory deduction per enemy");
 
-            testLevel.Waves[0] = new Wave("Five castle hits",
+            testLevel.Waves[0] = new Wave(
                 new Arrival(0, 0, Neighbor.Raccoon, 1, 0),
                 new Arrival(0, 7, Neighbor.Mouse, 4, 0));
             Restart();
@@ -263,6 +272,75 @@ namespace HamsterHoard
                 "Menu restart restores the initial wave, stock and official sprites");
         }
 
+        IEnumerator RequireEndlessTransition()
+        {
+            originalLevel = game.Level;
+            int openingWaves = originalLevel.Waves.Length;
+            var lanes = new HashSet<int>();
+            var patterns = new HashSet<string>();
+            for (int i = openingWaves; i < openingWaves + 60; i++)
+            {
+                Wave wave = originalLevel.WaveAt(i);
+                Wave repeated = originalLevel.WaveAt(i);
+                if (i < openingWaves + 6) patterns.Add(string.Join(",", Array.ConvertAll(wave.Arrivals, arrival => arrival.Kind)));
+                int guests = 0;
+                for (int group = 0; group < wave.Arrivals.Length; group++)
+                {
+                    Arrival arrival = wave.Arrivals[group];
+                    Require(arrival.Lane >= 0 && arrival.Lane < HoardBoard.Cols && arrival.Count > 0 &&
+                        arrival.Equals(repeated.Arrivals[group]), "Endless groups are valid and deterministic");
+                    lanes.Add(arrival.Lane);
+                    guests += arrival.Count * (arrival.Kind == Neighbor.Raccoon ? 3 : 1);
+                }
+                Require(guests > 0 && guests <= game.View.Guests.Length, "Endless enemies fit the scene's guest pool");
+            }
+            Require(patterns.Count >= 6 && lanes.Count == HoardBoard.Cols, "Endless waves vary patterns and attack every lane");
+
+            testLevel = Instantiate(originalLevel);
+            testLevel.Waves = new Wave[openingWaves];
+            for (int i = 0; i < openingWaves; i++) testLevel.Waves[i] = new Wave();
+            testLevel.BaseSwaps = 1;
+            game.Level = testLevel;
+            PlayerPrefs.SetInt(HoardGame.BestWaveKey, 0);
+            game.Restart(false);
+            for (int i = 0; i < (int)Perk.Restore; i++) game.Perks.Add((Perk)i);
+            for (int cleared = 1; cleared <= openingWaves; cleared++)
+            {
+                IEnumerator planning = SpendMoves();
+                while (planning.MoveNext()) yield return planning.Current;
+                float limit = Time.realtimeSinceStartup + 5;
+                while (game.Phase != HoardPhase.Perk && game.Phase != HoardPhase.Prepare && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                Require(game.BestWave == cleared && game.Perks.WaveBonus == null, "Clearing a wave records progress and expires its bonus");
+                if (cleared % 3 == 2)
+                {
+                    Require(game.Hand != null && game.Hand.Length == 3, "A full hand is available after collecting every permanent upgrade");
+                    Perk bonus = cleared == openingWaves ? Perk.ReserveSwaps : Perk.LoadedShots;
+                    int choice = Array.IndexOf(game.Hand, bonus);
+                    Require(choice >= 0, "Temporary upgrades remain available");
+                    game.View.Panels.PerkButtons[choice].onClick.Invoke();
+                    limit = Time.realtimeSinceStartup + 5;
+                    while (game.Phase != HoardPhase.Prepare && Time.realtimeSinceStartup < limit) yield return null;
+                }
+                Require(game.Phase == HoardPhase.Prepare && game.WaveIndex == cleared, "The next defense begins after every clear");
+            }
+            Require(PlayerPrefs.GetInt(HoardGame.BestWaveKey) == openingWaves && game.Swaps == testLevel.BaseSwaps + 3 &&
+                game.Wave.Arrivals.Length > 0 && game.View.Panels.DayLabel.text == "第九天",
+                "Continue into generated wave with saved record and selected bonus");
+            foreach (var arrival in game.Wave.Arrivals)
+                Require(game.View.EntryHoles[arrival.Lane].color == Color.white, "Generated attack lanes are previewed");
+
+            IEnumerator spend = SpendMoves();
+            while (spend.MoveNext()) yield return spend.Current;
+            HoardBattle generated = game.Battle;
+            for (int i = 0; i < HoardGame.CastleMaxHealth; i++) generated.ReachedCastle(new Guest());
+            Require(game.Phase == HoardPhase.Lost && game.BestWave == openingWaves && game.View.Panels.Restart.gameObject.activeInHierarchy,
+                "Defeat records completed days and offers a restart");
+            game.Restart(false);
+            Require(game.WaveIndex == 0 && game.BestWave == openingWaves && game.View.Panels.DayLabel.text == "第一天",
+                "Restart returns to the first day and retains the record");
+        }
+
         void RequireCookieTurn(Cell launcher)
         {
             var art = game.View.Pieces[launcher.Index].Body.rectTransform;
@@ -284,7 +362,7 @@ namespace HamsterHoard
             int side = facesLeft ? -1 : 1;
             var perks = new PerkSet();
             perks.Add(Perk.CookieRadius);
-            var battle = new HoardBattle(board, game.Level, perks, new Wave("Cookie splash",
+            var battle = new HoardBattle(board, game.Level, perks, new Wave(
                 new Arrival(0, source.Col - side, Neighbor.Mouse, 1, 0),
                 new Arrival(0, source.Col + side, Neighbor.Mouse, 1, 0),
                 new Arrival(0, source.Col, Neighbor.Mouse, 1, 0),
@@ -435,6 +513,8 @@ namespace HamsterHoard
             if (!prefsCaptured) return;
             prefsCaptured = false;
             if (originalGuide >= 0) PlayerPrefs.SetInt(Guide, originalGuide); else PlayerPrefs.DeleteKey(Guide);
+            if (originalBestWave >= 0) PlayerPrefs.SetInt(HoardGame.BestWaveKey, originalBestWave);
+            else PlayerPrefs.DeleteKey(HoardGame.BestWaveKey);
             for (int i = 0; i < originalUnlocks.Length; i++)
             {
                 string key = HoardGame.CodexKey + (Snack)(i + 1);

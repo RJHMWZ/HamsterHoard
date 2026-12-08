@@ -21,13 +21,16 @@ namespace HamsterHoard
             "同级箱子三合一，最高级只能点开领取。"
         };
         static readonly string[] ChestTiers = { "普通箱", "奖励箱", "高级箱", "典藏箱" };
-        static readonly string[] PerkNames = { "再囤一口", "巨型瓜子", "曲奇碎一地", "超黏果冻", "双层核桃壳", "私房零食" };
+        static readonly string[] PerkNames = { "再囤一口", "巨型瓜子", "曲奇碎一地", "超黏果冻", "双层核桃壳",
+            "私房零食", "备用步数", "额外弹药", "临时加固" };
         static readonly string[] PerkNotes =
         {
-            "每回合多 1 步", "瓜子伤害 +25%", "曲奇溅射半径 +0.5 格",
-            "果冻减速 +15 个百分点", "核桃路障耐久 +50%", "恢复城堡 4 点血量"
+            "每天备战多 1 步", "瓜子伤害 +25%", "曲奇溅射半径 +0.5 格",
+            "果冻减速 +15 个百分点", "核桃路障耐久 +50%", $"恢复城堡 {HoardGame.RestoreHealth} 点血量",
+            "次日备战多 2 步", "次日瓜子和曲奇伤害 +20%", "次日核桃路障耐久 +50%"
         };
-        static readonly Snack[] PerkIcons = { Snack.SwapBox, Snack.Seed, Snack.Cookie, Snack.Jelly, Snack.Walnut, Snack.Cookie };
+        static readonly Snack[] PerkIcons = { Snack.SwapBox, Snack.Seed, Snack.Cookie, Snack.Jelly, Snack.Walnut,
+            Snack.Cookie, Snack.SwapBox, Snack.Seed, Snack.Walnut };
 
         readonly Font font;
         readonly HoardVisuals art;
@@ -47,6 +50,8 @@ namespace HamsterHoard
 
         internal readonly Button Continue, Restart, OpenCatalogue, CloseCatalogue;
         internal readonly Button[] PerkButtons = new Button[3];
+        internal readonly Text DayLabel;
+        int displayedDay;
         internal static Sprite PanelShape { get; private set; }
 
         internal HoardPanels(HoardView view, HoardGame game)
@@ -60,9 +65,12 @@ namespace HamsterHoard
             Round(view.Home.transform.Find("Title book").GetComponent<Image>(), Paper);
             Round(view.Home.transform.Find("Title book shadow").GetComponent<Image>(), new Color(.19f, .24f, .17f, .30f));
             Round(view.Enter.image, Forest);
-            view.Enter.GetComponentInChildren<Text>(true).color = Paper;
+            Text enterLabel = view.Enter.GetComponentInChildren<Text>(true);
+            enterLabel.color = Paper;
+            enterLabel.text = "开始无尽守城";
             Action(view.Home.transform, "道具图鉴", new Rect(133, 735, 334, 42), Sage, game.ToggleCodex, 19);
             OpenCatalogue = Action(view.Hud.transform, "图鉴", new Rect(103, 45, 70, 44), Linen, game.ToggleCodex, 19);
+            DayLabel = Label(view.Hud.transform, "", new Rect(90, 107, 420, 40), 24, Ink, TextAnchor.MiddleCenter, true);
 
             overlay = Place(view.Stage, "Game panels", new Rect(0, 0, Width, Height));
             // The dimmer extends past the safe-area canvas, while the panels stay within it.
@@ -84,7 +92,7 @@ namespace HamsterHoard
             perks = Panel(overlay, "Perk choices", 500, 490);
             RectTransform perkHeader = Surface(perks, "Perk header", new Rect(12, 12, 476, 117), Forest).rectTransform;
             Label(perkHeader, "选择强化", new Rect(26, 17, 390, 48), 35, Paper, bold: true);
-            Label(perkHeader, "效果持续到本局结束", new Rect(27, 67, 360, 29), 19, Sage);
+            Label(perkHeader, "部分强化仅次日生效", new Rect(27, 67, 360, 29), 19, Sage);
             for (int i = 0; i < PerkButtons.Length; i++)
             {
                 int choice = i;
@@ -131,8 +139,13 @@ namespace HamsterHoard
 
         internal void Draw(HoardGame state)
         {
-            bool over = state.Phase == HoardPhase.Won || state.Phase == HoardPhase.Lost;
-            bool showMenu = !state.CodexOpen && (state.Paused || over);
+            int day = state.WaveIndex + 1;
+            if (day != displayedDay)
+            {
+                displayedDay = day;
+                DayLabel.text = FormatDay(day);
+            }
+            bool showMenu = !state.CodexOpen && (state.Paused || state.Phase == HoardPhase.Lost);
             bool showPerks = !state.CodexOpen && !state.Paused && state.Phase == HoardPhase.Perk;
             overlay.gameObject.SetActive(showMenu || showPerks || state.CodexOpen);
             menu.gameObject.SetActive(showMenu);
@@ -140,10 +153,11 @@ namespace HamsterHoard
             catalogue.gameObject.SetActive(state.CodexOpen);
             if (showMenu)
             {
-                bool won = state.Phase == HoardPhase.Won;
-                menuIcon.sprite = !state.Paused && !won ? art.HamsterHug : art.Hamster;
-                menuTitle.text = state.Paused ? "暂停" : won ? "守住了城堡" : "城堡失守";
-                menuStatus.text = $"第 {state.WaveIndex + 1} / {state.Level.Waves.Length} 波    ·    城堡 {state.CastleHealth} / {HoardGame.CastleMaxHealth}";
+                menuIcon.sprite = state.Paused ? art.Hamster : art.HamsterHug;
+                menuTitle.text = state.Paused ? "暂停" : "城堡失守";
+                menuStatus.text = state.Paused
+                    ? $"{DayLabel.text}    ·    城堡 {state.CastleHealth} / {HoardGame.CastleMaxHealth}"
+                    : $"守住 {state.WaveIndex} 天    ·    纪录 {state.BestWave} 天";
                 Continue.gameObject.SetActive(state.Paused);
                 Layout(Restart.GetComponent<RectTransform>(), state.Paused ? new Rect(239, 332, 193, 58) : new Rect(34, 250, 398, 64));
                 Layout(restartText.rectTransform, state.Paused ? new Rect(0, 0, 193, 58) : new Rect(0, 0, 398, 64));
@@ -162,6 +176,17 @@ namespace HamsterHoard
                 }
             }
             if (state.CodexOpen) DrawCatalogue();
+        }
+
+        internal static string FormatDay(int day)
+        {
+            const string digits = "零一二三四五六七八九";
+            if (day < 10) return $"第{digits[day]}天";
+            if (day >= 100) return $"第{day}天";
+            int tens = day / 10, ones = day % 10;
+            string prefix = tens == 1 ? "" : digits[tens].ToString();
+            string suffix = ones == 0 ? "" : digits[ones].ToString();
+            return $"第{prefix}十{suffix}天";
         }
 
         void DrawCatalogue()

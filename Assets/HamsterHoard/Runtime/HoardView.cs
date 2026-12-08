@@ -322,7 +322,7 @@ namespace HamsterHoard
                 foreach (Arrival arrival in state.Wave.Arrivals)
                     EntryHoles[arrival.Lane].color = Color.white;
             }
-            Pause.interactable = state.Phase != HoardPhase.Won && state.Phase != HoardPhase.Lost;
+            Pause.interactable = state.Phase != HoardPhase.Lost;
             Skip.gameObject.SetActive(state.CanInteract && state.Guide > 0);
             ShowTip(state);
             Panels.Draw(state);

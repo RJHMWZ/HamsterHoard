@@ -35,6 +35,7 @@ namespace HamsterHoard
         const float SummonY = HoardBoard.Rows - 1 - 3.25f;
         readonly HoardBoard board;
         readonly HoardLevel level;
+        readonly EnemyStats[] enemies;
         readonly PerkSet perks;
         readonly List<Arrival> pending = new List<Arrival>();
         readonly List<Guest> guests = new List<Guest>();
@@ -61,6 +62,17 @@ namespace HamsterHoard
             this.board = board;
             this.level = level;
             this.perks = perks;
+            enemies = level.Neighbors;
+            if (wave.Pressure > 0)
+            {
+                enemies = (EnemyStats[])enemies.Clone();
+                for (int i = 0; i < enemies.Length; i++)
+                {
+                    enemies[i].Health *= 1 + 1.1f * wave.Pressure;
+                    enemies[i].Speed *= 1 + .14f * wave.Pressure;
+                    enemies[i].Bite *= 1 + .55f * wave.Pressure;
+                }
+            }
             level.FillSlowField(board, perks, slowField);
             foreach (Arrival arrival in wave.Arrivals)
             {
@@ -83,7 +95,7 @@ namespace HamsterHoard
             {
                 Arrival arrival = pending[i];
                 if (arrival.Time > Time) { i++; continue; }
-                EnemyStats stats = level.Neighbors[(int)arrival.Kind];
+                EnemyStats stats = enemies[(int)arrival.Kind];
                 guests.Add(new Guest { Order = spawned++, Lane = arrival.Lane, Kind = arrival.Kind,
                     Y = StartY, SpawnedAt = Time, Health = stats.Health });
                 pending.RemoveAt(i);
@@ -120,7 +132,7 @@ namespace HamsterHoard
         void Move(Guest guest, Guest leader, float delta)
         {
             guest.PreviousY = guest.Y;
-            EnemyStats stats = level.Neighbors[(int)guest.Kind];
+            EnemyStats stats = enemies[(int)guest.Kind];
             guest.HitPulse = Math.Max(0, guest.HitPulse - delta);
             guest.Queued = false;
             guest.Biting = false;

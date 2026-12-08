@@ -4,7 +4,7 @@ using UnityEngine;
 namespace HamsterHoard
 {
     public enum Neighbor { Mouse, Squirrel, Turtle, Raccoon }
-    public enum Perk { MoreSwaps, SeedDamage, CookieRadius, JellySlow, WalnutHealth, Restore }
+    public enum Perk { MoreSwaps, SeedDamage, CookieRadius, JellySlow, WalnutHealth, Restore, ReserveSwaps, LoadedShots, Reinforce }
 
     [Serializable] public struct Arrival
     {
@@ -19,9 +19,9 @@ namespace HamsterHoard
 
     [Serializable] public sealed class Wave
     {
-        public string Name;
         public Arrival[] Arrivals;
-        public Wave(string name, params Arrival[] arrivals) { Name = name; Arrivals = arrivals; }
+        internal float Pressure { get; set; }
+        public Wave(params Arrival[] arrivals) { Arrivals = arrivals; }
     }
 
     [Serializable] public struct EnemyStats
@@ -63,6 +63,12 @@ namespace HamsterHoard
         public EnemyStats[] Neighbors;
         public DeviceFamily[] Devices;
 
+        internal Wave WaveAt(int index)
+        {
+            int openingWaves = Waves?.Length ?? 0;
+            return index < openingWaves ? Waves[index] : HoardEndless.Create(index - openingWaves, Seed);
+        }
+
         public HoardBoard OpeningBoard(int seed)
         {
             var board = new HoardBoard(seed);
@@ -79,6 +85,8 @@ namespace HamsterHoard
             if (tile.Kind == Snack.Cookie && perks.Has(Perk.CookieRadius)) stats.Splash += .5f;
             if (tile.Kind == Snack.Jelly && perks.Has(Perk.JellySlow)) stats.Slow = Mathf.Min(.85f, stats.Slow + .15f);
             if (tile.Kind == Snack.Walnut && perks.Has(Perk.WalnutHealth)) stats.Durability *= 1.5f;
+            if (perks.WaveBonus == Perk.LoadedShots && (tile.Kind == Snack.Seed || tile.Kind == Snack.Cookie)) stats.Damage *= 1.2f;
+            if (perks.WaveBonus == Perk.Reinforce && tile.Kind == Snack.Walnut) stats.Durability *= 1.5f;
             return stats;
         }
 
@@ -106,23 +114,27 @@ namespace HamsterHoard
 
     public sealed class PerkSet
     {
-        readonly bool[] selected = new bool[6];
-        public bool Has(Perk perk) => selected[(int)perk];
+        readonly bool[] selected = new bool[(int)Perk.Restore];
+        internal Perk? WaveBonus { get; set; }
+        public bool Has(Perk perk) => (uint)perk < selected.Length && selected[(int)perk];
         public bool Add(Perk perk)
         {
-            if (Has(perk)) return false;
+            if ((uint)perk >= selected.Length || Has(perk)) return false;
             selected[(int)perk] = true;
             return true;
         }
-        public Perk[] Deal(System.Random random, bool jarFull)
+        public Perk[] Deal(System.Random random, bool castleFull, bool includeWaveBonuses = false)
         {
             var available = new System.Collections.Generic.List<Perk>();
             for (int i = 0; i < selected.Length; i++)
             {
                 var perk = (Perk)i;
-                if (!Has(perk) && !(jarFull && perk == Perk.Restore)) available.Add(perk);
+                if (!Has(perk)) available.Add(perk);
             }
+            if (!castleFull) available.Add(Perk.Restore);
             var hand = new Perk[3];
+            if (includeWaveBonuses || available.Count < hand.Length)
+                available.AddRange(new[] { Perk.ReserveSwaps, Perk.LoadedShots, Perk.Reinforce });
             for (int i = 0; i < hand.Length; i++)
             {
                 int index = random.Next(available.Count);

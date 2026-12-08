@@ -4,13 +4,15 @@ using UnityEngine;
 
 namespace HamsterHoard
 {
-    public enum HoardPhase { Prepare, Resolve, Battle, Results, Perk, Won, Lost, Home }
+    public enum HoardPhase { Prepare, Resolve, Battle, Results, Perk, Lost, Home }
 
     public sealed class HoardGame : MonoBehaviour
     {
         public const int CastleMaxHealth = 5;
+        internal const int RestoreHealth = 2;
         const string GuideKey = "HamsterHoard.Guide";
         internal const string CodexKey = "HamsterHoard.Codex.";
+        internal const string BestWaveKey = "HamsterHoard.BestWave";
         public HoardLevel Level;
         public HoardView View;
         public HoardPointer Pointer;
@@ -21,6 +23,7 @@ namespace HamsterHoard
         public bool Paused { get; private set; }
         public bool CodexOpen { get; private set; }
         public int WaveIndex { get; private set; }
+        public int BestWave { get; private set; }
         public int CastleHealth { get; private set; }
         public int Swaps { get; private set; }
         public int Guide { get; private set; }
@@ -28,7 +31,7 @@ namespace HamsterHoard
         internal bool CanUseBoard => Phase == HoardPhase.Prepare && !Paused && !CodexOpen;
         internal bool CanTapBoard => CanUseBoard || (Phase == HoardPhase.Battle && !Paused && !CodexOpen);
         public bool CanInteract => CanUseBoard && Swaps > 0;
-        public Wave Wave => Level.Waves[WaveIndex];
+        public Wave Wave { get; private set; }
         System.Random cardRandom;
         int pendingChestMoves;
         readonly int[] unlockedLevels = new int[(int)Snack.SwapBox];
@@ -94,6 +97,8 @@ namespace HamsterHoard
             CodexOpen = false;
 
             WaveIndex = 0;
+            Wave = Level.WaveAt(WaveIndex);
+            BestWave = PlayerPrefs.GetInt(BestWaveKey);
             pendingChestMoves = 0;
             Swaps = Level.BaseSwaps;
             CastleHealth = CastleMaxHealth;
@@ -251,11 +256,13 @@ namespace HamsterHoard
             Pointer.ResetGesture();
             Battle = null;
             View.ClearBattle();
-            if (WaveIndex + 1 == Level.Waves.Length)
+            Perks.WaveBonus = null;
+            int cleared = WaveIndex + 1;
+            if (cleared > BestWave)
             {
-                Phase = HoardPhase.Won;
-                Refresh();
-                return;
+                BestWave = cleared;
+                PlayerPrefs.SetInt(BestWaveKey, BestWave);
+                PlayerPrefs.Save();
             }
             Phase = HoardPhase.Results;
             sequence = FinishWave();
@@ -266,9 +273,10 @@ namespace HamsterHoard
         {
             float until = View.Clock + .65f;
             while (View.Clock < until) yield return null;
-            if (WaveIndex == 1 || WaveIndex == 4)
+            int cleared = WaveIndex + 1;
+            if (cleared % 3 == 2)
             {
-                Hand = Perks.Deal(cardRandom, CastleHealth == CastleMaxHealth);
+                Hand = Perks.Deal(cardRandom, CastleHealth == CastleMaxHealth, includeWaveBonuses: cleared >= 8);
                 Phase = HoardPhase.Perk;
                 Refresh();
             }
@@ -284,7 +292,9 @@ namespace HamsterHoard
             if (Paused || CodexOpen || Phase != HoardPhase.Perk || Hand == null || index < 0 || index >= Hand.Length) return;
             Perk perk = Hand[index];
             Hand = null;
-            if (Perks.Add(perk) && perk == Perk.Restore) CastleHealth = Mathf.Min(CastleMaxHealth, CastleHealth + 4);
+            if (perk == Perk.Restore) CastleHealth = Mathf.Min(CastleMaxHealth, CastleHealth + RestoreHealth);
+            else if (perk >= Perk.ReserveSwaps) Perks.WaveBonus = perk;
+            else Perks.Add(perk);
             Phase = HoardPhase.Results;
             sequence = NextWave();
             Refresh();
@@ -293,7 +303,9 @@ namespace HamsterHoard
         IEnumerator NextWave()
         {
             WaveIndex++;
+            Wave = Level.WaveAt(WaveIndex);
             Swaps = Level.BaseSwaps + (Perks.Has(Perk.MoreSwaps) ? 1 : 0);
+            if (Perks.WaveBonus == Perk.ReserveSwaps) Swaps += 2;
             Phase = HoardPhase.Resolve;
             List<Cell> filled = Board.Refill(false);
             View.RevealSnacks(Board);
@@ -313,7 +325,7 @@ namespace HamsterHoard
         public void TogglePause()
         {
             if (CodexOpen) { ToggleCodex(); return; }
-            if (Board == null || Phase == HoardPhase.Home || Phase == HoardPhase.Won || Phase == HoardPhase.Lost) return;
+            if (Board == null || Phase == HoardPhase.Home || Phase == HoardPhase.Lost) return;
             Paused = !Paused;
             Pointer.ResetGesture();
             Refresh(false);
