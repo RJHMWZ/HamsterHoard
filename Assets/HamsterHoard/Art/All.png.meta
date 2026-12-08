@@ -181,10 +181,10 @@ TextureImporter:
       name: Hero_Hamster_BigHappy
       rect:
         serializedVersion: 2
-        x: 3
-        y: 641
-        width: 175
-        height: 190
+        x: 0
+        y: 640
+        width: 165
+        height: 179
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -202,9 +202,9 @@ TextureImporter:
       name: Hero_Hamster_Happy
       rect:
         serializedVersion: 2
-        x: 179
+        x: 173
         y: 640
-        width: 173
+        width: 165
         height: 179
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -223,10 +223,10 @@ TextureImporter:
       name: Hero_Hamster_Idle
       rect:
         serializedVersion: 2
-        x: 358
-        y: 642
-        width: 173
-        height: 177
+        x: 342
+        y: 640
+        width: 165
+        height: 179
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -244,10 +244,10 @@ TextureImporter:
       name: Hero_Hamster_Surprised
       rect:
         serializedVersion: 2
-        x: 538
-        y: 642
-        width: 159
-        height: 190
+        x: 515
+        y: 640
+        width: 165
+        height: 179
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -308,9 +308,9 @@ TextureImporter:
       rect:
         serializedVersion: 2
         x: 0
-        y: 416
-        width: 170
-        height: 175
+        y: 418
+        width: 165
+        height: 179
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -328,10 +328,10 @@ TextureImporter:
       name: Hero_Hamster_Cute
       rect:
         serializedVersion: 2
-        x: 178
-        y: 416
-        width: 169
-        height: 194
+        x: 172
+        y: 418
+        width: 165
+        height: 179
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -349,10 +349,10 @@ TextureImporter:
       name: Hero_Hamster_Worried
       rect:
         serializedVersion: 2
-        x: 356
-        y: 416
-        width: 164
-        height: 195
+        x: 343
+        y: 418
+        width: 165
+        height: 179
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -412,10 +412,10 @@ TextureImporter:
       name: Hero_Hamster_Sleep
       rect:
         serializedVersion: 2
-        x: 524
-        y: 427
-        width: 177
-        height: 175
+        x: 515
+        y: 418
+        width: 165
+        height: 179
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}

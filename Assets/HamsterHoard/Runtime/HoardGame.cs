@@ -308,13 +308,11 @@ namespace HamsterHoard
             if (Perks.WaveBonus == Perk.ReserveSwaps) Swaps += 2;
             Phase = HoardPhase.Resolve;
             List<Cell> filled = Board.Refill(false);
-            View.RevealSnacks(Board);
+            View.RevealSnacks();
             Refresh();
-            View.AnimateProducts(null, filled);
+            while (View.RevealingSnacks) yield return null;
             if (filled.Count > 0)
             {
-                float until = View.Clock + .2f;
-                while (View.Clock < until) yield return null;
                 IEnumerator settle = Settle(null, null, false);
                 while (settle.MoveNext()) yield return null;
             }

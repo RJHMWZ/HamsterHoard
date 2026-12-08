@@ -20,6 +20,11 @@ namespace HamsterHoard
         static readonly float[] RowCenters = { 80.5f, 214, 344.5f, 473.5f, 604, 733, 860, 978.5f };
         const float SnackSize = 45, DeviceSize = 62, ShotLift = 32;
         const float SnackPop = .15f, SnackDive = .21f, VaultHeight = 52;
+        const float SnackMotion = SnackPop + SnackDive;
+        const float SnackRowDelay = .033f, SnackColumnDelay = .017f;
+        const int SnackColumnGroups = 4;
+        const float SnackRevealDuration = SnackMotion + (HoardBoard.Rows - 1) * SnackRowDelay +
+            (SnackColumnGroups - 1) * SnackColumnDelay;
         const float RewardFlightTime = .52f, RewardSpacing = .145f, CountPulseTime = .19f;
         internal const float EntryHopDuration = .40f;
         static readonly Color EmptyHeartTint = new Color32(138, 172, 192, 105);
@@ -61,7 +66,8 @@ namespace HamsterHoard
         int swapsRestFontSize;
         float hugUntil;
         float nextRewardLaunch, countPulseAt = -CountPulseTime;
-        float? stashStartedAt;
+        float? stashStartedAt, revealStartedAt;
+        internal bool RevealingSnacks => revealStartedAt.HasValue;
         RectTransform rewardLayer;
 
         sealed class Effect
@@ -124,7 +130,7 @@ namespace HamsterHoard
         public void ResetView()
         {
             Clock = hugUntil = 0;
-            stashStartedAt = null;
+            stashStartedAt = revealStartedAt = null;
             Hamster.rectTransform.anchoredPosition = hamsterRest;
             Hamster.rectTransform.localScale = Vector3.one;
             Castle.rectTransform.anchoredPosition = castleRest;
@@ -160,7 +166,8 @@ namespace HamsterHoard
                 view.Body.enabled = built[i] <= .22f && !(tile.IsSlowDevice && stashStartedAt.HasValue);
                 view.SetMirrored(tile.IsCookieLauncher && tile.FacesLeft);
                 view.Pose(Vector2.zero, Vector2.one);
-                if (tile.Stashes && sprite && stashStartedAt.HasValue) PoseStashedSnack(view, StashAge(cell));
+                if (tile.Stashes && sprite && (stashStartedAt.HasValue || RevealingSnacks))
+                    PoseSnackTransition(view, Clock - SnackTransitionStart(cell));
                 DrawChestLabel(i, tile);
                 Image tint = Cells[i].Tint;
                 tint.enabled = slowField[i] > 0;
@@ -180,7 +187,7 @@ namespace HamsterHoard
 
         void DrawChestLabel(int i, Tile tile)
         {
-            bool show = Panels != null && tile.ChestMoves > 0 && !stashStartedAt.HasValue;
+            bool show = Panels != null && tile.ChestMoves > 0 && !stashStartedAt.HasValue && !RevealingSnacks;
             if (show)
             {
                 if (!chestLabels[i]) chestLabels[i] = Panels.ChestLabel(Pieces[i].Foot);
@@ -278,22 +285,21 @@ namespace HamsterHoard
             return image;
         }
 
-        public void RevealSnacks(HoardBoard board)
+        public void RevealSnacks()
         {
             stashStartedAt = null;
-            for (int i = 0; i < Pieces.Length; i++)
-            {
-                Tile tile = board[Cell.FromIndex(i)];
-                if (tile.Kind != Snack.Empty && tile.Level == 0) bounce[i] = .23f;
-            }
+            revealStartedAt = Clock;
+            Array.Clear(bounce, 0, bounce.Length);
         }
 
-        float StashAge(Cell cell) =>
-            Clock - stashStartedAt.Value - (HoardBoard.Rows - 1 - cell.Row) * .033f - (cell.Col % 4) * .017f;
+        float SnackTransitionStart(Cell cell) => (revealStartedAt ?? stashStartedAt.Value) +
+            (HoardBoard.Rows - 1 - cell.Row) * SnackRowDelay + (cell.Col % SnackColumnGroups) * SnackColumnDelay;
 
-        static void PoseStashedSnack(HoardUnitView piece, float age)
+        void PoseSnackTransition(HoardUnitView piece, float elapsed)
         {
-            piece.Body.enabled = age < SnackPop + SnackDive;
+            // Run the same pop and dive poses backwards when the snack returns.
+            float age = RevealingSnacks ? SnackMotion - elapsed : elapsed;
+            piece.Body.enabled = age < SnackMotion;
             if (!piece.Body.enabled) return;
             float pop = Mathf.Clamp01(age / SnackPop);
             float dive = Mathf.Clamp01((age - SnackPop) / SnackDive);
@@ -640,6 +646,7 @@ namespace HamsterHoard
 
         public void TickEffects(float delta)
         {
+            float previousClock = Clock;
             Clock += delta;
             TickChestRewards();
             for (int i = effects.Count - 1; i >= 0; i--)
@@ -668,17 +675,17 @@ namespace HamsterHoard
             for (int i = 0; i < Pieces.Length; i++)
             {
                 HoardUnitView piece = Pieces[i];
-                if (stashStartedAt.HasValue && piece.gameObject.activeSelf && piece.transform.parent == GroundUnits &&
-                    game.Board[Cell.FromIndex(i)].Stashes)
+                if ((stashStartedAt.HasValue || RevealingSnacks) && piece.gameObject.activeSelf && piece.transform.parent == GroundUnits)
                 {
                     Cell cell = Cell.FromIndex(i);
-                    float age = StashAge(cell);
-                    if (age >= SnackPop && age - delta < SnackPop)
+                    float start = SnackTransitionStart(cell);
+                    float burrowAt = RevealingSnacks ? start : start + SnackPop;
+                    if (previousClock <= burrowAt && Clock > burrowAt)
                     {
                         Vector2 at = Center(cell.Col, cell.Row) + Vector2.down * 6;
                         Animate(EntryHoles[cell.Col].sprite, at, at, 28, SnackDive + .06f, 1, .12f, fade: true);
                     }
-                    PoseStashedSnack(piece, age);
+                    PoseSnackTransition(piece, Clock - start);
                     continue;
                 }
                 if (built[i] > 0)
@@ -702,6 +709,11 @@ namespace HamsterHoard
                     float lift = Mathf.Sin(bounce[i] / .23f * Mathf.PI) * 7;
                     piece.Pose(Vector2.up * lift, Vector2.one);
                 }
+            }
+            if (RevealingSnacks && Clock >= revealStartedAt.Value + SnackRevealDuration)
+            {
+                revealStartedAt = null;
+                DrawBoard(game.Board);
             }
             bool hugging = Clock < hugUntil;
             float hugProgress = Mathf.Clamp01((hugUntil - Clock) * 8);

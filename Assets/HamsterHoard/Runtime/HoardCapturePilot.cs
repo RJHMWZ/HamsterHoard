@@ -308,6 +308,11 @@ namespace HamsterHoard
             {
                 IEnumerator planning = SpendMoves();
                 while (planning.MoveNext()) yield return planning.Current;
+                if (cleared == 1)
+                {
+                    IEnumerator reveal = RequireSnackReveal();
+                    while (reveal.MoveNext()) yield return reveal.Current;
+                }
                 float limit = Time.realtimeSinceStartup + 5;
                 while (game.Phase != HoardPhase.Perk && game.Phase != HoardPhase.Prepare && Time.realtimeSinceStartup < limit)
                     yield return null;
@@ -320,7 +325,13 @@ namespace HamsterHoard
                     Require(choice >= 0, "Temporary upgrades remain available");
                     game.View.Panels.PerkButtons[choice].onClick.Invoke();
                     limit = Time.realtimeSinceStartup + 5;
-                    while (game.Phase != HoardPhase.Prepare && Time.realtimeSinceStartup < limit) yield return null;
+                    bool revealed = false;
+                    while (game.Phase != HoardPhase.Prepare && Time.realtimeSinceStartup < limit)
+                    {
+                        revealed |= game.View.RevealingSnacks;
+                        yield return null;
+                    }
+                    Require(revealed, "The board animates its return after a perk is selected");
                 }
                 Require(game.Phase == HoardPhase.Prepare && game.WaveIndex == cleared, "The next defense begins after every clear");
             }
@@ -339,6 +350,33 @@ namespace HamsterHoard
             game.Restart(false);
             Require(game.WaveIndex == 0 && game.BestWave == openingWaves && game.View.Panels.DayLabel.text == "第一天",
                 "Restart returns to the first day and retains the record");
+        }
+
+        IEnumerator RequireSnackReveal()
+        {
+            var refill = new Cell(7, 0);
+            var chest = new Cell(0, 7);
+            game.Board[refill] = default;
+            game.Board[chest] = new Tile(Snack.SwapBox, 1);
+            game.View.DrawBoard(game.Board);
+
+            float limit = Time.realtimeSinceStartup + 4;
+            while (!game.View.RevealingSnacks && Time.realtimeSinceStartup < limit) yield return null;
+            HoardUnitView early = game.View.Pieces[refill.Index], late = game.View.Pieces[chest.Index];
+            Require(game.View.RevealingSnacks && !early.Body.enabled && !late.Body.enabled &&
+                game.Board[refill].Kind != Snack.Empty, "Refilled snacks and stored rewards start hidden");
+
+            bool sawEmergence = false, sawStagger = false;
+            while (game.View.RevealingSnacks && Time.realtimeSinceStartup < limit)
+            {
+                Require(game.Phase == HoardPhase.Resolve && !game.CanUseBoard, "The board waits for the reveal before accepting moves");
+                sawEmergence |= early.Body.enabled && early.Body.rectTransform.localScale.y < .9f;
+                sawStagger |= early.Body.enabled && !late.Body.enabled;
+                yield return null;
+            }
+            Require(!game.View.RevealingSnacks && sawEmergence && sawStagger && late.Body.enabled &&
+                late.Body.rectTransform.localScale == Vector3.one && late.Body.rectTransform.anchoredPosition == late.Rest,
+                "Snacks emerge in sequence and settle into their normal poses");
         }
 
         void RequireCookieTurn(Cell launcher)
