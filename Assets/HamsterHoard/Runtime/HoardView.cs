@@ -746,12 +746,7 @@ namespace HamsterHoard
             if (Clock - lastDefenseCheer >= CheerInterval) lastDefenseCheer = Clock;
         }
 
-        public void CastleHit(Guest guest)
-        {
-            lastCastleHit = Clock;
-            Vector2 theftAt = GuestFoot(guest.Lane, HoardBattle.GoalY);
-            Animate(Art.Enemy(), theftAt, theftAt + Vector2.up * 25, 40, .24f, .85f, .4f, 0, true);
-        }
+        public void CastleHit() => lastCastleHit = Clock;
 
         public void TickEffects(float delta)
         {

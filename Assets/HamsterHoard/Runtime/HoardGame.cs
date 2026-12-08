@@ -242,10 +242,10 @@ namespace HamsterHoard
             Battle.Impact = View.Impact;
             Battle.WallBroken = cell => { View.BreakWall(cell); View.DrawBoard(Board); };
             Battle.Interrupted = () => Phase == HoardPhase.Lost;
-            Battle.ReachedCastle = guest =>
+            Battle.ReachedCastle = _ =>
             {
                 CastleHealth--;
-                View.CastleHit(guest);
+                View.CastleHit();
                 if (CastleHealth == 0) Phase = HoardPhase.Lost;
                 Refresh();
             };

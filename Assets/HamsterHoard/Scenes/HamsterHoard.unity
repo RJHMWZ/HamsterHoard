@@ -1862,8 +1862,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 24, y: -157}
-  m_SizeDelta: {x: 552, y: 154}
+  m_AnchoredPosition: {x: -26.725, y: -131}
+  m_SizeDelta: {x: 653.4498, y: 182.303}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &83336971
 MonoBehaviour:
@@ -12393,14 +12393,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!81 &2006917393
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 663059072}
-  m_Enabled: 1
 --- !u!20 &663059073
 Camera:
   m_ObjectHideFlags: 0
@@ -28730,13 +28722,13 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2026307587}
   - {fileID: 83336970}
+  - {fileID: 2026307587}
   m_Father: {fileID: 1767191205}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 0, y: -56}
+  m_AnchoredPosition: {x: 0, y: -76}
   m_SizeDelta: {x: 600, y: 1120}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &1672903427
@@ -30971,9 +30963,9 @@ RectTransform:
   - {fileID: 24956388}
   - {fileID: 1124288825}
   - {fileID: 41720289}
+  - {fileID: 1665981611}
   - {fileID: 592119762}
   - {fileID: 125152144}
-  - {fileID: 1665981611}
   - {fileID: 128677911}
   - {fileID: 2796476}
   - {fileID: 2125094447}
@@ -36259,6 +36251,14 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 600, y: 1120}
   m_Pivot: {x: 0, y: 1}
+--- !u!81 &2006917393
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 663059072}
+  m_Enabled: 1
 --- !u!1001 &2008946467
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -36893,7 +36893,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 239, y: -137}
+  m_AnchoredPosition: {x: 244, y: -99}
   m_SizeDelta: {x: 100, y: 101}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &2026307588

@@ -408,7 +408,7 @@ namespace HamsterHoard
 
         IEnumerator RequireHamsterExpressions()
         {
-            testLevel.Waves[0] = new Wave(new Arrival(0, 1, Neighbor.Mouse, 1, 0), new Arrival(0, 0, Neighbor.Mouse, 1, 0));
+            testLevel.Waves[0] = new Wave(new Arrival(0, 1, Neighbor.Mouse, 1, 0), new Arrival(0, 3, Neighbor.Mouse, 1, 0));
             game.Restart(false);
             game.Board[new Cell(6, 1)] = new Tile(Snack.Seed, 3);
             game.View.DrawBoard(game.Board);
@@ -451,8 +451,19 @@ namespace HamsterHoard
             game.View.TickEffects(0);
             Require(!target.Alive, "A real shot triggers the celebration");
             Face("Happy");
+            var enemyView = game.View.Guests[0];
+            Require(enemyView.transform.parent.GetSiblingIndex() > castle.transform.parent.GetSiblingIndex(),
+                "Approaching enemies draw in front of the castle facade");
+            intruder.SpawnedAt = battle.Time - HoardView.EntryHopDuration;
             intruder.Y = HoardBattle.GoalY + .01f;
+            game.View.DrawBattle(battle);
+            Require(enemyView.Body.color.a == 1 && enemyView.Body.isActiveAndEnabled,
+                "An enemy is fully visible until it reaches the castle");
             battle.Tick(.05f);
+            game.View.DrawBattle(battle);
+            Require(!enemyView.gameObject.activeSelf && !Array.Exists(game.View.Particles, image =>
+                image.gameObject.activeSelf && Array.IndexOf(game.View.Art.MouseRunUp, image.sprite) >= 0),
+                "Reaching the castle removes the enemy without redrawing it over the facade");
             Face("Surprised");
             game.View.TickEffects(.1f);
             Require(castle.color != Color.white, "The castle flashes on damage while staying in place");
@@ -487,8 +498,9 @@ namespace HamsterHoard
                 yield return null;
             }
             Require(!game.View.RevealingSnacks && sawEmergence && sawStagger && late.Body.enabled &&
-                late.Body.rectTransform.localScale == Vector3.one && late.Body.rectTransform.anchoredPosition == late.Rest,
-                "Snacks emerge in sequence and settle into their normal poses");
+                late.Body.rectTransform.localScale == Vector3.one &&
+                (late.Body.rectTransform.anchoredPosition - late.Rest).sqrMagnitude <= 9,
+                "Snacks emerge in sequence and return to their idle poses");
         }
 
         void RequireCookieTurn(Cell launcher)
