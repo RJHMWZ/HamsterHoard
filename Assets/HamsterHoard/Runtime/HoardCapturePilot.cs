@@ -56,9 +56,13 @@ namespace HamsterHoard
             Require(game.Phase == HoardPhase.Home && game.View.Home.activeSelf, "Normal scene entrance");
             game.View.Enter.onClick.Invoke();
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
-            Require(game.Board[new Cell(2, 4)].Kind == Snack.Cookie && game.Board[new Cell(2, 4)].Level == 1 &&
+            var launcher = new Cell(2, 4);
+            Require(game.Board[launcher].Kind == Snack.Cookie && game.Board[launcher].Level == 1 &&
                     game.Board[new Cell(5, 4)].Kind == Snack.Walnut && game.Board[new Cell(5, 4)].Level == 2 &&
                     game.Board.FindMatches().Count == 0, "Opening preview has real devices and no accidental matches");
+            RequireCookieTurn(launcher);
+            RequireCookieSplash(false);
+            RequireCookieSplash(true);
             Require(game.View.Cells.Length == 64 &&
                     game.View.FieldMat.sprite.name == "Board_Green_8x8" && game.View.Castle.sprite.name == "Base_SnackCastle",
                 "Saved board and castle art");
@@ -131,6 +135,7 @@ namespace HamsterHoard
             while (planning.MoveNext()) yield return planning.Current;
             Require(game.Guide == 0 && game.View.Swaps.text == "0",
                 "Battle starts after the last swap and closes the tutorial");
+            RequireCookieTurn(launcher);
             RequirePlainBoard();
             bool firstFired = false;
             var firstBattle = game.Battle;
@@ -256,6 +261,46 @@ namespace HamsterHoard
             Require(game.WaveIndex == 0 && game.CastleHealth == 5 && HeartsMatchHealth() && game.Battle == null &&
                     game.View.Pieces[new Cell(2, 4).Index].Body.sprite.name == "Tower_Cookie_Lv01_SpoonLauncher",
                 "Menu restart restores the initial wave, stock and official sprites");
+        }
+
+        void RequireCookieTurn(Cell launcher)
+        {
+            var art = game.View.Pieces[launcher.Index].Body.rectTransform;
+            int swaps = game.Swaps;
+            Require(game.Board[launcher].CookieSide == 1 && art.localScale.x > 0,
+                "The original cookie launcher art attacks to the right");
+            Tap(launcher);
+            Require(game.Board[launcher].CookieSide == -1 && art.localScale.x < 0 && game.Swaps == swaps,
+                "Tapping mirrors the cookie launcher, aims left, and preserves moves");
+            Tap(launcher);
+            Require(game.Board[launcher].CookieSide == 1 && art.localScale.x > 0, "A second tap restores right aim");
+        }
+
+        void RequireCookieSplash(bool facesLeft)
+        {
+            var source = new Cell(2, 3);
+            var board = new HoardBoard(1);
+            board[source] = new Tile(Snack.Cookie, 3, facesLeft);
+            int side = facesLeft ? -1 : 1;
+            var perks = new PerkSet();
+            perks.Add(Perk.CookieRadius);
+            var battle = new HoardBattle(board, game.Level, perks, new Wave("Cookie splash",
+                new Arrival(0, source.Col - side, Neighbor.Mouse, 1, 0),
+                new Arrival(0, source.Col + side, Neighbor.Mouse, 1, 0),
+                new Arrival(0, source.Col, Neighbor.Mouse, 1, 0),
+                new Arrival(0, source.Col + side * 2, Neighbor.Mouse, 1, 0)));
+            battle.Tick(0);
+            Guest opposite = battle.Guests[0], target = battle.Guests[1], center = battle.Guests[2], nearby = battle.Guests[3];
+            opposite.Y = source.Row + .22f;
+            target.Y = center.Y = nearby.Y = source.Row + .25f;
+            float health = opposite.Health;
+            battle.Tick(.01f);
+            Require(battle.Shots.Count == 1 && battle.Shots[0].Side == side,
+                "The launcher skips a closer enemy on the opposite side");
+            board[source] = new Tile(Snack.Cookie, 3, !facesLeft);
+            battle.Tick(.1f);
+            Require(target.Health < health && nearby.Health < health && opposite.Health == health && center.Health == health,
+                "An in-flight shot splashes only its original attack side after the launcher turns");
         }
 
         bool HeartsMatchHealth()

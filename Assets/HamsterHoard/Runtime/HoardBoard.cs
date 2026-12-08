@@ -10,8 +10,13 @@ namespace HamsterHoard
         internal const int MaxLevel = 3;
         public readonly Snack Kind;
         public readonly int Level;
-        public Tile(Snack kind, int level = 0) { Kind = kind; Level = level; }
+        internal readonly bool FacesLeft;
+        public Tile(Snack kind, int level = 0) : this(kind, level, false) { }
+        internal Tile(Snack kind, int level, bool facesLeft)
+        { Kind = kind; Level = level; FacesLeft = facesLeft; }
         public bool CanMatch => Kind != Snack.Empty && Level < MaxLevel;
+        internal bool IsCookieLauncher => Kind == Snack.Cookie && Level > 0;
+        internal int CookieSide => FacesLeft ? -1 : 1;
         internal bool IsFinalChest => Kind == Snack.SwapBox && Level == MaxLevel;
         internal bool IsSlowDevice => Kind == Snack.Jelly && Level > 0;
         internal bool Stashes => Level == 0 || Kind == Snack.SwapBox;
@@ -22,6 +27,7 @@ namespace HamsterHoard
             MaxLevel => 28,
             _ => 0
         };
+        // Matching depends on the ingredient and level.
         public bool Equals(Tile other) => Kind == other.Kind && Level == other.Level;
         public override string ToString() => $"{Kind}:{Level}";
     }
@@ -166,7 +172,7 @@ namespace HamsterHoard
             foreach (var match in matches)
             {
                 foreach (Cell cell in match.Cells) this[cell] = default;
-                this[match.Origin] = new Tile(match.Ingredient.Kind, match.Ingredient.Level + 1);
+                this[match.Origin] = new Tile(match.Ingredient.Kind, match.Ingredient.Level + 1, match.Ingredient.FacesLeft);
             }
         }
 

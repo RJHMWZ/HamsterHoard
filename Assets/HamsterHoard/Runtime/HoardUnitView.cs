@@ -9,6 +9,7 @@ namespace HamsterHoard
         public RectTransform Foot => (RectTransform)transform;
         internal bool Airborne;
         internal Image JumpShadow;
+        bool mirrored;
 
         public void Show(Sprite sprite, Vector2 foot, float size, float footInset)
         {
@@ -24,11 +25,20 @@ namespace HamsterHoard
 
         public Vector2 Rest { get; private set; }
 
+        internal void SetMirrored(bool value)
+        {
+            mirrored = value;
+            RectTransform rect = Body.rectTransform;
+            Vector3 scale = rect.localScale;
+            scale.x = Mathf.Abs(scale.x) * (mirrored ? -1 : 1);
+            rect.localScale = scale;
+        }
+
         public void Pose(Vector2 offset, Vector2 scale, float angle = 0)
         {
             RectTransform rect = Body.rectTransform;
             rect.anchoredPosition = Rest + offset;
-            rect.localScale = new Vector3(scale.x, scale.y, 1);
+            rect.localScale = new Vector3(mirrored ? -scale.x : scale.x, scale.y, 1);
             rect.localEulerAngles = Vector3.forward * angle;
         }
     }

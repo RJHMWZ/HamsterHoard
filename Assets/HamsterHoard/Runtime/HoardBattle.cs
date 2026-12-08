@@ -209,7 +209,7 @@ namespace HamsterHoard
                 if (cooldown[i] > 0) continue;
                 DeviceStats stats = level.Stats(tile, perks);
                 if (stats.ShotSpeed <= 0 || stats.Range <= 0) continue;
-                Guest target = Target(tile.Kind, cell, stats);
+                Guest target = Target(tile, cell, stats);
                 if (target == null) continue;
                 cooldown[i] = stats.Interval;
                 int side = Math.Sign(target.Lane - cell.Col);
@@ -223,21 +223,21 @@ namespace HamsterHoard
             }
         }
 
-        static bool InFireZone(Snack kind, Cell source, int lane, float y, DeviceStats stats)
+        static bool InFireZone(Tile tile, Cell source, int lane, float y, DeviceStats stats)
         {
             float ahead = y - source.Row;
             if (ahead <= 0) return false;
-            int sideways = Math.Abs(lane - source.Col);
-            return kind == Snack.Seed ? sideways == 0 && ahead <= stats.Range :
-                kind == Snack.Cookie && sideways > 0 && sideways <= stats.Range && ahead <= stats.AimDepth;
+            int sideways = lane - source.Col;
+            return tile.Kind == Snack.Seed ? sideways == 0 && ahead <= stats.Range :
+                sideways * tile.CookieSide > 0 && Math.Abs(sideways) <= stats.Range && ahead <= stats.AimDepth;
         }
 
-        Guest Target(Snack kind, Cell source, DeviceStats stats)
+        Guest Target(Tile tile, Cell source, DeviceStats stats)
         {
             Guest best = null;
             foreach (Guest guest in guests)
             {
-                if (!guest.Alive || !InFireZone(kind, source, guest.Lane, guest.Y, stats)) continue;
+                if (!guest.Alive || !InFireZone(tile, source, guest.Lane, guest.Y, stats)) continue;
                 if (best == null || FrontFirst(guest, best) < 0) best = guest;
             }
             return best;
@@ -265,7 +265,8 @@ namespace HamsterHoard
             float radiusSquared = shot.Stats.Splash * shot.Stats.Splash;
             foreach (Guest guest in guests)
             {
-                if (!guest.Alive || guest.Y <= shot.Source.Row) continue;
+                if (!guest.Alive || guest.Y <= shot.Source.Row ||
+                    (guest.Lane - shot.Source.Col) * shot.Side <= 0) continue;
                 float x = guest.Lane - shot.X, y = guest.Y - shot.Y;
                 if (x * x + y * y <= radiusSquared) Hit(guest, shot.Stats.Damage);
             }

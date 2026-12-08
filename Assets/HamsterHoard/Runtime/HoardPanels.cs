@@ -15,7 +15,7 @@ namespace HamsterHoard
         static readonly string[] DeviceNotes =
         {
             "沿同一列向入口发射瓜子，命中路径上的第一个敌人。",
-            "向左右投掷曲奇，在固定落点溅射多个敌人。",
+            "轻点切换左右朝向，只攻击朝向一侧的敌人。",
             "敌人踩进粉色格会减速，重叠时取最强效果。",
             "暂时堵住一路，敌人啃碎路障后才能通过。",
             "同级箱子三合一，最高级只能点开领取。"
@@ -220,7 +220,7 @@ namespace HamsterHoard
             switch (kind)
             {
                 case Snack.Seed: return $"伤害 {stats.Damage:g}    射程 {stats.Range:g} 格\n间隔 {stats.Interval:g} 秒";
-                case Snack.Cookie: return $"伤害 {stats.Damage:g}    射程 {stats.Range:g} 格\n溅射 {stats.Splash:g} 格    间隔 {stats.Interval:g} 秒";
+                case Snack.Cookie: return $"伤害 {stats.Damage:g}    横向射程 {stats.Range:g} 格\n溅射 {stats.Splash:g} 格    间隔 {stats.Interval:g} 秒";
                 case Snack.Jelly: return $"减速 {stats.Slow * 100:0}%    半径 {stats.AreaRadius:g} 格";
                 default: return $"耐久 {stats.Durability:g}";
             }

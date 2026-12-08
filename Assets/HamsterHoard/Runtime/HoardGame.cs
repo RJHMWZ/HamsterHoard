@@ -26,6 +26,7 @@ namespace HamsterHoard
         public int Guide { get; private set; }
         public Perk[] Hand { get; private set; }
         internal bool CanUseBoard => Phase == HoardPhase.Prepare && !Paused && !CodexOpen;
+        internal bool CanTapBoard => CanUseBoard || (Phase == HoardPhase.Battle && !Paused && !CodexOpen);
         public bool CanInteract => CanUseBoard && Swaps > 0;
         public Wave Wave => Level.Waves[WaveIndex];
         System.Random cardRandom;
@@ -138,6 +139,19 @@ namespace HamsterHoard
             if (changed) PlayerPrefs.Save();
         }
 
+        internal void TapCell(Cell cell)
+        {
+            if (!CanTapBoard || !cell.Valid) return;
+            Tile tile = Board[cell];
+            if (tile.IsCookieLauncher)
+            {
+                bool facesLeft = !tile.FacesLeft;
+                Board[cell] = new Tile(tile.Kind, tile.Level, facesLeft);
+                View.TurnCookie(cell, facesLeft);
+            }
+            else OpenChest(cell);
+        }
+
         internal void OpenChest(Cell cell)
         {
             if (!CanUseBoard || !cell.Valid) return;
@@ -234,6 +248,7 @@ namespace HamsterHoard
 
         void WaveFinished()
         {
+            Pointer.ResetGesture();
             Battle = null;
             View.ClearBattle();
             if (WaveIndex + 1 == Level.Waves.Length)

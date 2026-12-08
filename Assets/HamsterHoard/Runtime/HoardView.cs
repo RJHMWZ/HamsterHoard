@@ -69,7 +69,7 @@ namespace HamsterHoard
             public Image Image;
             public Vector2 From, To;
             public float Start, Duration, ScaleFrom, ScaleTo, Spin;
-            public bool Fade;
+            public bool Fade, Mirrored;
         }
 
         sealed class ChestReward
@@ -158,6 +158,7 @@ namespace HamsterHoard
                 float size = raised ? DeviceSize : SnackSize;
                 view.Show(sprite, Foot(cell), size, BodyInset(sprite, raised));
                 view.Body.enabled = built[i] <= .22f && !(tile.IsSlowDevice && stashStartedAt.HasValue);
+                view.SetMirrored(tile.IsCookieLauncher && tile.FacesLeft);
                 view.Pose(Vector2.zero, Vector2.one);
                 if (tile.Stashes && sprite && stashStartedAt.HasValue) PoseStashedSnack(view, StashAge(cell));
                 DrawChestLabel(i, tile);
@@ -174,6 +175,8 @@ namespace HamsterHoard
         }
 
         public void StashSnacks() => stashStartedAt = Clock;
+
+        internal void TurnCookie(Cell cell, bool facesLeft) => Pieces[cell.Index].SetMirrored(facesLeft);
 
         void DrawChestLabel(int i, Tile tile)
         {
@@ -362,7 +365,7 @@ namespace HamsterHoard
             else if (state.CanInteract)
             {
                 position = new Vector2(164, -(BoardY + BoardHeight + 12));
-                text = "敌人会从亮起的洞口出现";
+                text = "亮洞会出怪，点曲奇可转向";
             }
             TipBox.gameObject.SetActive(text != null);
             if (text == null) return;
@@ -430,7 +433,8 @@ namespace HamsterHoard
             float size = raised ? DeviceSize : SnackSize;
             float halfHeight = size * sprite.rect.height / sprite.rect.width * .5f;
             Vector2 lift = Vector2.up * (halfHeight - BodyInset(sprite, raised));
-            Animate(sprite, Foot(from) + lift, Foot(to) + lift, size, time, 1, endScale);
+            Animate(sprite, Foot(from) + lift, Foot(to) + lift, size, time, 1, endScale,
+                mirrored: tile.IsCookieLauncher && tile.FacesLeft);
         }
 
         public void AnimateMerges(List<Merge> matches, int round)
@@ -439,7 +443,7 @@ namespace HamsterHoard
                 foreach (Cell cell in match.Cells)
                 {
                     Pieces[cell.Index].gameObject.SetActive(false);
-                    Slide(match.Ingredient, cell, match.Origin, .23f, .16f);
+                    Slide(game.Board[cell], cell, match.Origin, .23f, .16f);
                 }
         }
 
@@ -651,7 +655,8 @@ namespace HamsterHoard
                 float ease = 1 - (1 - t) * (1 - t);
                 RectTransform rect = fx.Image.rectTransform;
                 rect.anchoredPosition = Vector2.LerpUnclamped(fx.From, fx.To, ease);
-                rect.localScale = Vector3.one * Mathf.Lerp(fx.ScaleFrom, fx.ScaleTo, ease);
+                float scale = Mathf.Lerp(fx.ScaleFrom, fx.ScaleTo, ease);
+                rect.localScale = EffectScale(scale, fx.Mirrored);
                 rect.localEulerAngles = Vector3.forward * (t * fx.Spin);
                 if (fx.Fade)
                 {
@@ -709,8 +714,10 @@ namespace HamsterHoard
             Castle.color = Color.Lerp(Color.white, Hex(0xFFC3AA), impact * .7f);
         }
 
+        static Vector3 EffectScale(float scale, bool mirrored) => new Vector3(mirrored ? -scale : scale, scale, scale);
+
         Image Animate(Sprite sprite, Vector2 from, Vector2 to, float size, float duration,
-            float scaleFrom, float scaleTo, float spin = 0, bool fade = false)
+            float scaleFrom, float scaleTo, float spin = 0, bool fade = false, bool mirrored = false)
         {
             if (!sprite) return null;
             foreach (Image image in Particles)
@@ -722,10 +729,10 @@ namespace HamsterHoard
                 RectTransform rect = image.rectTransform;
                 rect.sizeDelta = new Vector2(size, size * sprite.rect.height / sprite.rect.width);
                 rect.anchoredPosition = from;
-                rect.localScale = Vector3.one * scaleFrom;
+                rect.localScale = EffectScale(scaleFrom, mirrored);
                 rect.localEulerAngles = Vector3.zero;
                 effects.Add(new Effect { Image = image, From = from, To = to, Start = Clock, Duration = duration,
-                    ScaleFrom = scaleFrom, ScaleTo = scaleTo, Spin = spin, Fade = fade });
+                    ScaleFrom = scaleFrom, ScaleTo = scaleTo, Spin = spin, Fade = fade, Mirrored = mirrored });
                 return image;
             }
             return null;

@@ -21,7 +21,7 @@ namespace HamsterHoard
             {
                 Device(devices, Snack.Seed, "瓜子 · 同列直射",
                     Damage, Interval, (nameof(DeviceStats.Range), "前方射程／格"), ShotSpeed);
-                Device(devices, Snack.Cookie, "曲奇 · 横向投掷和溅射",
+                Device(devices, Snack.Cookie, "曲奇 · 单侧投掷和溅射",
                     Damage, Interval, (nameof(DeviceStats.Range), "横向射程／格"), ShotSpeed,
                     (nameof(DeviceStats.Splash), "溅射半径／格"), (nameof(DeviceStats.AimDepth), "索敌深度／格"));
                 Device(devices, Snack.Jelly, "果冻 · 地板减速",

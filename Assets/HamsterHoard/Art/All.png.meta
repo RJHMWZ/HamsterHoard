@@ -454,10 +454,10 @@ TextureImporter:
       name: Chest_Lv02_JamChest
       rect:
         serializedVersion: 2
-        x: 129
+        x: 131
         y: 265
-        width: 114
-        height: 96
+        width: 104
+        height: 93
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -475,10 +475,10 @@ TextureImporter:
       name: Chest_Lv03_WalnutChest
       rect:
         serializedVersion: 2
-        x: 266
+        x: 273
         y: 260
-        width: 119
-        height: 112
+        width: 103
+        height: 101
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -496,10 +496,10 @@ TextureImporter:
       name: Chest_Lv04_HamsterStash
       rect:
         serializedVersion: 2
-        x: 396
+        x: 403
         y: 261
-        width: 119
-        height: 118
+        width: 105
+        height: 104
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -559,10 +559,10 @@ TextureImporter:
       name: Chest_Lv01_CookieBox
       rect:
         serializedVersion: 2
-        x: 4
-        y: 267
-        width: 96
-        height: 86
+        x: 9
+        y: 270
+        width: 86
+        height: 83
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}

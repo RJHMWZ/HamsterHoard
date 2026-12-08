@@ -184,28 +184,28 @@ MonoBehaviour:
       Durability: 0
       ShotSpeed: 19
   - Levels:
-    - Damage: 11
+    - Damage: 12
       Interval: 1.05
-      Range: 2
-      Splash: 1.05
+      Range: 3
+      Splash: 1.2
       Slow: 0
-      AimDepth: 0.75
+      AimDepth: 1
       Durability: 0
       ShotSpeed: 11
-    - Damage: 17
+    - Damage: 19
       Interval: 1
-      Range: 3
-      Splash: 1.15
+      Range: 4
+      Splash: 1.3
       Slow: 0
-      AimDepth: 0.75
+      AimDepth: 1
       Durability: 0
       ShotSpeed: 12
-    - Damage: 24
+    - Damage: 27
       Interval: 0.95
-      Range: 4
-      Splash: 1.4
+      Range: 5
+      Splash: 1.55
       Slow: 0
-      AimDepth: 0.75
+      AimDepth: 1
       Durability: 0
       ShotSpeed: 13
   - Levels:
