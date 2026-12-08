@@ -48,6 +48,8 @@ namespace HamsterHoard
         public Button Enter, Pause, Skip;
         public float Clock { get; private set; }
         internal HoardPanels Panels { get; private set; }
+        internal HoardMainMenu MainMenu { get; private set; }
+        internal HoardAudio Audio { get; private set; }
 
         readonly List<HoardUnitView> depthOrder = new List<HoardUnitView>();
         readonly List<Effect> effects = new List<Effect>();
@@ -72,7 +74,6 @@ namespace HamsterHoard
         float? stashStartedAt, revealStartedAt;
         internal bool RevealingSnacks => revealStartedAt.HasValue;
         RectTransform rewardLayer;
-        AudioSource mergeAudio;
         internal Sprite MergeRing { get; private set; }
 
         sealed class Effect
@@ -107,16 +108,15 @@ namespace HamsterHoard
         {
             game = controller;
             ApplyArt();
-            Enter.onClick.AddListener(game.EnterField);
             Pause.onClick.AddListener(game.TogglePause);
             Skip.onClick.AddListener(game.SkipGuide);
             Overlay.SetActive(false);
             SetUpChestRewards();
-            mergeAudio = gameObject.AddComponent<AudioSource>();
-            mergeAudio.playOnAwake = false;
-            mergeAudio.volume = .7f;
+            Audio = new HoardAudio(gameObject, Art);
             MergeRing = MakeMergeRing();
+            MainMenu = new HoardMainMenu(this, game);
             Panels = new HoardPanels(this, game);
+            Audio.StartMusic();
             FitSafeArea();
         }
 
@@ -127,10 +127,15 @@ namespace HamsterHoard
             SetSprite(Hamster, Art.HamsterIdle);
         }
 
-        void LateUpdate() => FitSafeArea();
+        void LateUpdate()
+        {
+            FitSafeArea();
+            MainMenu?.Tick(Time.unscaledDeltaTime);
+        }
 
         void OnDestroy()
         {
+            MainMenu?.Dispose();
             if (!MergeRing) return;
             Destroy(MergeRing.texture);
             Destroy(MergeRing);
@@ -166,7 +171,7 @@ namespace HamsterHoard
             Swaps.rectTransform.localScale = swapsRestScale;
             foreach (Image icon in rewardIcons) icon.gameObject.SetActive(false);
             foreach (Text label in mergeLabels) label.gameObject.SetActive(false);
-            if (mergeAudio) mergeAudio.Stop();
+            Audio?.StopEffects();
             Array.Clear(bounce, 0, bounce.Length);
             Array.Clear(built, 0, built.Length);
             Array.Clear(recoil, 0, recoil.Length);
@@ -207,6 +212,7 @@ namespace HamsterHoard
         }
 
         public void StashSnacks() => stashStartedAt = Clock;
+        internal void HideStoredSnacks() => stashStartedAt = Clock - SnackRevealDuration;
 
         internal void TurnCookie(Cell cell, bool facesLeft)
         {
@@ -343,8 +349,13 @@ namespace HamsterHoard
         public void DrawHud(HoardGame state)
         {
             bool home = state.Phase == HoardPhase.Home;
-            Home.SetActive(home);
+            if (Home.activeSelf != home)
+            {
+                Home.SetActive(home);
+                if (!home) MainMenu.Hide();
+            }
             Hud.SetActive(!home);
+            BoardRoot.gameObject.SetActive(!home);
             for (int i = 0; i < Hearts.Length; i++)
                 Hearts[i].color = i < state.CastleHealth ? Color.white : EmptyHeartTint;
             DrawMoveCount(state.Swaps);
@@ -481,9 +492,7 @@ namespace HamsterHoard
             if (strongest > 0) countPulseAt = Clock;
             if (Art.MergeSounds != null && strongest < Art.MergeSounds.Length && Art.MergeSounds[strongest])
             {
-                mergeAudio.clip = Art.MergeSounds[strongest];
-                mergeAudio.pitch = 1 + .035f * Mathf.Min(round - 1, 5);
-                mergeAudio.Play();
+                Audio.PlayMerge(Art.MergeSounds[strongest], 1 + .035f * Mathf.Min(round - 1, 5));
             }
         }
 
@@ -735,7 +744,11 @@ namespace HamsterHoard
             if (Clock - lastDefenseCheer >= CheerInterval) lastDefenseCheer = Clock;
         }
 
-        public void CastleHit() => lastCastleHit = Clock;
+        public void CastleHit()
+        {
+            lastCastleHit = Clock;
+            Audio.Pulse();
+        }
 
         public void TickEffects(float delta)
         {

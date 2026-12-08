@@ -45,7 +45,8 @@ namespace HamsterHoard
         readonly Image[] collectionIcons = new Image[DeviceNames.Length], collectionSurfaces = new Image[DeviceNames.Length];
         readonly Text[] collectionStates = new Text[DeviceNames.Length], perkTitles = new Text[3], perkNotes = new Text[3];
         readonly Image[] perkIcons = new Image[3];
-        readonly Button pauseCatalogue;
+        readonly Button pauseCatalogue, returnHome;
+        internal Button ReturnHomeButton => returnHome;
         int selectedDevice = -1;
 
         internal readonly Button Continue, Restart, OpenCatalogue, CloseCatalogue;
@@ -62,13 +63,6 @@ namespace HamsterHoard
             if (!PanelShape) PanelShape = MakePanelShape();
 
             Round(view.Pause.image, Linen);
-            Round(view.Home.transform.Find("Title book").GetComponent<Image>(), Paper);
-            Round(view.Home.transform.Find("Title book shadow").GetComponent<Image>(), new Color(.19f, .24f, .17f, .30f));
-            Round(view.Enter.image, Forest);
-            Text enterLabel = view.Enter.GetComponentInChildren<Text>(true);
-            enterLabel.color = Paper;
-            enterLabel.text = "开始无尽守城";
-            Action(view.Home.transform, "道具图鉴", new Rect(133, 735, 334, 42), Sage, game.ToggleCodex, 19);
             OpenCatalogue = Action(view.Hud.transform, "图鉴", new Rect(103, 45, 70, 44), Linen, game.ToggleCodex, 19);
             DayLabel = Label(view.Hud.transform, "", new Rect(90, 94, 420, 40), 24, Ink, TextAnchor.MiddleCenter, true);
 
@@ -88,6 +82,7 @@ namespace HamsterHoard
             pauseCatalogue = Action(menu, "道具图鉴", new Rect(34, 332, 193, 58), Sage, game.ToggleCodex);
             Restart = CreateButton(menu, "Restart", new Rect(239, 332, 193, 58), Linen, () => game.Restart(false));
             restartText = Label(Restart.transform, "重新开始", new Rect(0, 0, 193, 58), 21, Ink, TextAnchor.MiddleCenter, true);
+            returnHome = Action(menu, "主菜单", new Rect(239, 332, 193, 58), Linen, game.ReturnHome);
 
             perks = Panel(overlay, "Perk choices", 500, 490);
             RectTransform perkHeader = Surface(perks, "Perk header", new Rect(12, 12, 476, 117), Forest).rectTransform;
@@ -159,11 +154,12 @@ namespace HamsterHoard
                     ? $"{DayLabel.text}    ·    城堡 {state.CastleHealth} / {HoardGame.CastleMaxHealth}"
                     : $"守住 {state.WaveIndex} 天    ·    纪录 {state.BestWave} 天";
                 Continue.gameObject.SetActive(state.Paused);
-                Layout(Restart.GetComponent<RectTransform>(), state.Paused ? new Rect(239, 332, 193, 58) : new Rect(34, 250, 398, 64));
-                Layout(restartText.rectTransform, state.Paused ? new Rect(0, 0, 193, 58) : new Rect(0, 0, 398, 64));
+                Layout(Restart.GetComponent<RectTransform>(), state.Paused ? new Rect(170, 332, 126, 58) : new Rect(34, 250, 398, 64));
+                Layout(restartText.rectTransform, state.Paused ? new Rect(0, 0, 126, 58) : new Rect(0, 0, 398, 64));
                 Restart.image.color = state.Paused ? Linen : Forest;
                 restartText.color = state.Paused ? Ink : Paper;
-                Layout(pauseCatalogue.GetComponent<RectTransform>(), state.Paused ? new Rect(34, 332, 193, 58) : new Rect(136, 332, 194, 58));
+                Layout(pauseCatalogue.GetComponent<RectTransform>(), state.Paused ? new Rect(34, 332, 126, 58) : new Rect(34, 332, 193, 58));
+                Layout(returnHome.GetComponent<RectTransform>(), state.Paused ? new Rect(306, 332, 126, 58) : new Rect(239, 332, 193, 58));
             }
             if (showPerks)
             {

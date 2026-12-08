@@ -60,7 +60,29 @@ namespace HamsterHoard
         public static readonly Cell GuideMove = new Cell(3, 3);
         readonly Tile[,] cells = new Tile[Rows, Cols];
         readonly Random random;
-        public HoardBoard(int seed) { random = new Random(seed); }
+        internal int Seed { get; }
+        internal int Draws { get; private set; }
+        public HoardBoard(int seed) { Seed = seed; random = new Random(seed); }
+
+        internal SavedTile[] Capture()
+        {
+            var copy = new SavedTile[Count];
+            for (int i = 0; i < Count; i++) copy[i] = new SavedTile(this[Cell.FromIndex(i)]);
+            return copy;
+        }
+
+        internal static HoardBoard Restore(int seed, int draws, SavedTile[] tiles)
+        {
+            var board = new HoardBoard(seed);
+            for (int i = 0; i < draws; i++) board.random.Next(5);
+            board.Draws = draws;
+            for (int i = 0; i < Count; i++)
+            {
+                SavedTile tile = tiles[i];
+                board[Cell.FromIndex(i)] = new Tile(tile.Kind, tile.Level, tile.FacesLeft);
+            }
+            return board;
+        }
 
         public Tile this[Cell cell]
         {
@@ -185,6 +207,7 @@ namespace HamsterHoard
                 Cell cell = Cell.FromIndex(i);
                 if (this[cell].Kind != Snack.Empty) continue;
                 int start = random.Next(5);
+                Draws++;
                 for (int n = 0; n < 5; n++)
                 {
                     this[cell] = new Tile((Snack)(1 + (start + n) % 5));

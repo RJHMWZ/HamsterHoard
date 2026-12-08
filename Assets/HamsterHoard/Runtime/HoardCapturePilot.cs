@@ -52,10 +52,16 @@ namespace HamsterHoard
 
         IEnumerator Run(string mode)
         {
-            int height = mode == "narrow" || mode == "endless" ? 2362 : 1920;
+            int height = mode == "narrow" || mode == "endless" || mode == "menu-narrow" ? 2362 : 1920;
             Require(Screen.width == 1080 && Screen.height == height, "Game View preset");
             Require(game.Phase == HoardPhase.Home && game.View.Home.activeSelf, "Normal scene entrance");
-            game.View.Enter.onClick.Invoke();
+            if (mode == "menu" || mode == "menu-narrow")
+            {
+                using var flow = RequireMainMenu(mode == "menu-narrow");
+                while (flow.MoveNext()) yield return flow.Current;
+                yield break;
+            }
+            game.EnterField();
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
             Require(game.View.Panels.DayLabel.text == "第一天", "The first day has no subtitle");
             RequireCenteredLayout();
@@ -603,6 +609,142 @@ namespace HamsterHoard
             return false;
         }
 
+        IEnumerator<object> RequireMainMenu(bool narrow)
+        {
+            const string preview = "Temp/HoardMenu-";
+            string prefix = "HamsterHoard.Playtest." + Guid.NewGuid().ToString("N") + ".";
+            var originalSaves = game.Saves;
+            game.Saves = new HoardSaveStore(prefix);
+            var menu = game.View.MainMenu;
+            var audio = game.View.Audio;
+            float music = audio.MusicVolume, effects = audio.EffectsVolume;
+            try
+            {
+                yield return new WaitForEndOfFrame();
+                Capture(preview + (narrow ? "main-narrow.png" : "main.png"));
+                RequireProjectSprites();
+                Click(menu.ContinueButton);
+                Require(!menu.SlotButton(0).interactable && !menu.SlotButton(2).interactable, "Continue has an empty state");
+                var emptyAction = menu.SlotButton(0).transform.parent.Find("开始游戏").GetComponent<UnityEngine.UI.Button>();
+                yield return new WaitForSecondsRealtime(.23f);
+                Click(emptyAction);
+                Require(menu.SlotButton(0).interactable && menu.SlotButton(2).interactable, "The empty state opens the new-game picker");
+                Click(menu.SlotButton(0));
+                Require(game.Phase == HoardPhase.Prepare && game.Saves.Read(0)?.WaveIndex == 0 && !game.Saves.Exists(1),
+                    "New game starts in the chosen slot only");
+                game.SkipGuide();
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var launcher = new Cell(2, 4);
+                Tap(launcher);
+                Require(game.Board[launcher].FacesLeft, "Cookie launcher turns through the board input");
+                IEnumerator moves = SpendMoves();
+                while (moves.MoveNext()) yield return moves.Current;
+                float limit = Time.realtimeSinceStartup + 4;
+                while (game.Battle.Guests.Count == 0 && Time.realtimeSinceStartup < limit) yield return null;
+                Require(game.Battle.Guests.Count > 0, "Battle has a live mouse to save");
+                Click(game.View.Pause);
+                yield return null;
+                Click(game.View.Panels.ReturnHomeButton);
+                var saved = game.Saves.Read(0);
+                Require(game.Phase == HoardPhase.Home && saved?.Battle?.Guests.Length > 0 && saved.PlaySeconds > 0,
+                    "Returning to the menu saves the active battle and time played");
+                yield return null;
+                Click(menu.StartButton);
+                Require(!menu.SlotButton(0).interactable && menu.SlotButton(2).interactable,
+                    "New game protects occupied slots");
+                menu.Hide();
+                Click(menu.ContinueButton);
+                Require(menu.SlotButton(0).interactable && !menu.SlotButton(1).interactable, "Continue lists the saved game");
+                yield return new WaitForSecondsRealtime(.23f);
+                yield return new WaitForEndOfFrame();
+                var slotLabels = menu.SlotButton(0).GetComponentsInChildren<UnityEngine.UI.Text>();
+                Require(Array.Exists(slotLabels, label => label.text == "第一天" && label.cachedTextGenerator.characterCountVisible > 0),
+                    "The current day renders in the save list");
+                if (!narrow) Capture(preview + "slots.png");
+                Click(menu.SlotButton(0));
+                Require(game.Phase == HoardPhase.Battle && game.Battle.Time == saved.Battle.Time &&
+                        game.Board[launcher].FacesLeft && game.Battle.Guests.Count == saved.Battle.Guests.Length &&
+                        game.Battle.Guests[0].Y == saved.Battle.Guests[0].Y && game.CastleHealth == saved.CastleHealth,
+                    "Continue restores the active battle, enemies, wall health, and launcher direction");
+                game.ReturnHome();
+                yield return null;
+                Click(menu.SettingsButton);
+                yield return new WaitForSecondsRealtime(.23f);
+                Slide(menu.MusicSlider, .28f);
+                Slide(menu.EffectsSlider, .42f);
+                Require(Mathf.Abs(audio.MusicVolume - .28f) < .001f && Mathf.Abs(audio.EffectsVolume - .42f) < .001f &&
+                    PlayerPrefs.GetFloat("HamsterHoard.MusicVolume") == audio.MusicVolume &&
+                    PlayerPrefs.GetFloat("HamsterHoard.EffectsVolume") == audio.EffectsVolume, "Volume controls apply and persist separately");
+                Canvas.ForceUpdateCanvases();
+                Require(Mathf.Abs(menu.MusicSlider.fillRect.rect.width - 416 * .28f) < 1, "Slider fill follows the selected volume");
+                yield return new WaitForSecondsRealtime(.23f);
+                yield return new WaitForEndOfFrame();
+                if (!narrow) Capture(preview + "settings.png");
+                menu.Back();
+                yield return new WaitForSecondsRealtime(.16f);
+                Click(menu.ExitButton);
+                yield return new WaitForSecondsRealtime(.23f);
+                yield return new WaitForEndOfFrame();
+                if (!narrow) Capture(preview + "exit.png");
+                Click(menu.CancelExit);
+                yield return new WaitForSecondsRealtime(.16f);
+                Require(game.Phase == HoardPhase.Home && menu.StartButton.IsInteractable(), "Cancel exit returns control to the home screen");
+                if (narrow)
+                {
+                    Click(menu.ExitButton);
+                    yield return new WaitForSecondsRealtime(.23f);
+                    Click(menu.ConfirmExit);
+                }
+            }
+            finally
+            {
+                if (game.Phase != HoardPhase.Home) game.ReturnHome();
+                game.Saves = originalSaves;
+                for (int i = 0; i < HoardSaveStore.Slots; i++) PlayerPrefs.DeleteKey(prefix + i);
+                audio.SetMusic(music);
+                audio.SetEffects(effects);
+                PlayerPrefs.Save();
+            }
+        }
+
+        static void Slide(UnityEngine.UI.Slider slider, float value)
+        {
+            slider.SetValueWithoutNotify(0);
+            var travel = (RectTransform)slider.handleRect.parent;
+            var point = new Vector2(Mathf.Lerp(travel.rect.xMin, travel.rect.xMax, value), travel.rect.center.y);
+            var data = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left,
+                pressPosition = RectTransformUtility.WorldToScreenPoint(null, travel.TransformPoint(point))
+            };
+            data.position = data.pressPosition;
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(data, hits);
+            Require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerDownHandler>(hits[0].gameObject) == slider.gameObject,
+                "Slider is reachable by pointer: " + slider.name);
+            ExecuteEvents.Execute(slider.gameObject, data, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.Execute(slider.gameObject, data, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(slider.gameObject, data, ExecuteEvents.pointerUpHandler);
+        }
+
+        static void Click(UnityEngine.UI.Button button)
+        {
+            Canvas.ForceUpdateCanvases();
+            var rect = (RectTransform)button.transform;
+            var data = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center))
+            };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(data, hits);
+            Require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == button.gameObject,
+                "Button is reachable by pointer: " + button.name + " (top hit: " +
+                (hits.Count == 0 ? "none" : hits[0].gameObject.name) + ")");
+            ExecuteEvents.Execute(button.gameObject, data, ExecuteEvents.pointerClickHandler);
+        }
+
         IEnumerator SpendMoves()
         {
             while (game.CanInteract)
@@ -639,7 +781,8 @@ namespace HamsterHoard
         void RequireProjectSprites()
         {
             var textures = new HashSet<string> { "BoardMat", "SnackCastle", "HamsterExpressions", "EnemyMouse",
-                "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge", "MouseBurrow", "BakeryGround" };
+                "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge", "MouseBurrow",
+                "BakeryGround", "Wafer stamp" };
             Require(game.View.FieldMat.sprite.texture.name == "BoardMat" && game.View.Castle.sprite.texture.name == "SnackCastle" &&
                 game.View.Art.MouseRunUp[0].texture.name == "EnemyMouse", "Board, castle, and enemy artwork use the separated textures");
             foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))
@@ -669,7 +812,8 @@ namespace HamsterHoard
             data.position = ScreenPoint(from);
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(data, hits);
-            Require(hits.Count > 0 && hits[0].gameObject == game.Pointer.gameObject, "Input raycast on correct visual cell");
+            Require(hits.Count > 0 && hits[0].gameObject == game.Pointer.gameObject,
+                "Input raycast on correct visual cell (top hit: " + (hits.Count == 0 ? "none" : hits[0].gameObject.name) + ")");
             ExecuteEvents.Execute(game.Pointer.gameObject, data, ExecuteEvents.pointerDownHandler);
             data.position = ScreenPoint(to);
             ExecuteEvents.Execute(game.Pointer.gameObject, data, ExecuteEvents.pointerUpHandler);

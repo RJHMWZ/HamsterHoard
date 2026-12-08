@@ -60,3 +60,4 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 5fa6d9179d044da89607369ac7f81ea8, type: 3}
   - {fileID: 8300000, guid: 03e3887fa8a4454499a670a60459407a, type: 3}
   - {fileID: 8300000, guid: fafaa7cfaa3c4f0e9339d233891529a9, type: 3}
+  MusicLoop: {fileID: 8300000, guid: 35dd24a278ee4b8ea1afa68ff56b0b7b, type: 3}

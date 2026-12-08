@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -13,6 +14,7 @@ namespace HamsterHoard
         const string GuideKey = "HamsterHoard.Guide";
         internal const string CodexKey = "HamsterHoard.Codex.";
         internal const string BestWaveKey = "HamsterHoard.BestWave";
+        const double AutosaveInterval = 6;
         public HoardLevel Level;
         public HoardView View;
         public HoardPointer Pointer;
@@ -33,6 +35,9 @@ namespace HamsterHoard
         public bool CanInteract => CanUseBoard && Swaps > 0;
         public Wave Wave { get; private set; }
         System.Random cardRandom;
+        int cardDraws, activeSlot = -1;
+        double playSeconds, nextAutosave;
+        internal HoardSaveStore Saves { get; set; } = new HoardSaveStore();
         int pendingChestMoves;
         readonly int[] unlockedLevels = new int[(int)Snack.SwapBox];
 
@@ -61,8 +66,16 @@ namespace HamsterHoard
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape)) TogglePause();
-            Advance(Mathf.Min(Time.unscaledDeltaTime, .065f));
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (Phase == HoardPhase.Home && !CodexOpen) View.MainMenu.Back();
+                else TogglePause();
+            }
+            float elapsed = Time.unscaledDeltaTime;
+            if (Phase != HoardPhase.Home && Phase != HoardPhase.Lost && !Paused && !CodexOpen)
+                playSeconds += elapsed;
+            Advance(Mathf.Min(elapsed, .065f));
+            if (activeSlot >= 0 && playSeconds >= nextAutosave && !Paused && !CodexOpen) SaveRun();
         }
 
         void Advance(float delta)
@@ -85,7 +98,121 @@ namespace HamsterHoard
 
         void OnApplicationFocus(bool focused)
         {
-            if (!focused && Pointer) Pointer.ResetGesture();
+            if (focused || Board == null) return;
+            if (Pointer) Pointer.ResetGesture();
+            SaveRun();
+            PlayerPrefs.Save();
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused || Board == null) return;
+            SaveRun();
+            PlayerPrefs.Save();
+        }
+
+        void OnApplicationQuit()
+        {
+            SaveRun();
+            PlayerPrefs.Save();
+        }
+
+        internal bool StartSlot(int slot)
+        {
+            if (Phase != HoardPhase.Home || !HoardSaveStore.ValidSlot(slot) || Saves.Exists(slot)) return false;
+            activeSlot = slot;
+            Restart(PlayerPrefs.GetInt(GuideKey) == 0);
+            return true;
+        }
+
+        internal bool ResumeSlot(int slot)
+        {
+            if (Phase != HoardPhase.Home) return false;
+            HoardRunSave save = Saves.Read(slot);
+            if (save == null) return false;
+
+            activeSlot = slot;
+            sequence = null;
+            Battle = null;
+            Paused = CodexOpen = false;
+            pendingChestMoves = 0;
+            WaveIndex = save.WaveIndex;
+            Wave = Level.WaveAt(WaveIndex);
+            BestWave = PlayerPrefs.GetInt(BestWaveKey);
+            CastleHealth = save.CastleHealth;
+            Swaps = save.Swaps;
+            Guide = save.Guide;
+            Hand = save.Phase == HoardPhase.Perk ? save.Hand : null;
+            playSeconds = save.PlaySeconds;
+            Perks = new PerkSet();
+            foreach (Perk perk in save.Permanent) Perks.Add(perk);
+            Perks.WaveBonus = save.WaveBonus >= 0 ? (Perk?)save.WaveBonus : null;
+            Board = HoardBoard.Restore(save.Seed, save.BoardDraws, save.Tiles);
+            ResetCardRandom(save.CardDraws);
+            RecordDevices();
+            Phase = save.Phase;
+            Pointer.ResetGesture();
+            View.ResetView();
+            if (Phase == HoardPhase.Battle)
+            {
+                CreateBattle();
+                Battle.Restore(save.Battle);
+                View.HideStoredSnacks();
+            }
+            else if (Phase == HoardPhase.Perk || Phase == HoardPhase.Lost) View.HideStoredSnacks();
+            Refresh();
+            if (Battle != null) View.DrawBattle(Battle);
+            SaveRun();
+            return true;
+        }
+
+        internal void ReturnHome()
+        {
+            if (Phase == HoardPhase.Home) return;
+            // Complete the current transition before saving. No battle time advances while returning home.
+            while (sequence != null && (Phase == HoardPhase.Resolve || Phase == HoardPhase.Results))
+            {
+                View.TickEffects(.1f);
+                if (!sequence.MoveNext()) sequence = null;
+            }
+            SaveRun();
+            activeSlot = -1;
+            Paused = CodexOpen = false;
+            Battle = null;
+            Hand = null;
+            sequence = null;
+            Phase = HoardPhase.Home;
+            Pointer.ResetGesture();
+            View.ResetView();
+            Refresh();
+        }
+
+        void ResetCardRandom(int draws)
+        {
+            cardRandom = new System.Random(Level.Seed ^ 0x6A4C19F1);
+            // Each card drawn consumes one sample of the seeded generator.
+            for (int i = 0; i < draws; i++) cardRandom.Next();
+            cardDraws = draws;
+        }
+
+        void SaveRun()
+        {
+            if (activeSlot < 0 || Board == null) return;
+            if (Phase != HoardPhase.Prepare && Phase != HoardPhase.Battle && Phase != HoardPhase.Perk && Phase != HoardPhase.Lost)
+                return;
+            var perks = new List<Perk>();
+            for (int i = 0; i < (int)Perk.Restore; i++)
+                if (Perks.Has((Perk)i)) perks.Add((Perk)i);
+            Saves.Write(activeSlot, new HoardRunSave
+            {
+                Version = HoardRunSave.CurrentVersion, Phase = Phase, WaveIndex = WaveIndex,
+                CastleHealth = CastleHealth, Swaps = Swaps + pendingChestMoves, Guide = Guide,
+                Seed = Board.Seed, BoardDraws = Board.Draws, Tiles = Board.Capture(), CardDraws = cardDraws,
+                Permanent = perks.ToArray(), WaveBonus = (int?)Perks.WaveBonus ?? -1, Hand = Hand,
+                Battle = Phase == HoardPhase.Battle ? Battle.Capture() : null,
+                PlaySeconds = playSeconds, LastPlayedUtc = DateTime.UtcNow.Ticks
+            });
+            nextAutosave = playSeconds + AutosaveInterval;
         }
 
         public void Restart(bool guide)
@@ -102,15 +229,17 @@ namespace HamsterHoard
             pendingChestMoves = 0;
             Swaps = Level.BaseSwaps;
             CastleHealth = CastleMaxHealth;
+            playSeconds = 0;
             Perks = new PerkSet();
             Board = Level.OpeningBoard(guide ? HoardLevel.DefaultSeed : Level.Seed);
             RecordDevices();
-            cardRandom = new System.Random(Level.Seed ^ 0x6A4C19F1);
+            ResetCardRandom(0);
             Guide = guide ? 1 : 0;
             Phase = HoardPhase.Prepare;
             Pointer.ResetGesture();
             View.ResetView();
             Refresh();
+            SaveRun();
         }
 
         public void SkipGuide()
@@ -119,6 +248,7 @@ namespace HamsterHoard
             Guide = 0;
             StoreGuide();
             Refresh();
+            SaveRun();
         }
 
         void StoreGuide()
@@ -153,6 +283,7 @@ namespace HamsterHoard
                 bool facesLeft = !tile.FacesLeft;
                 Board[cell] = new Tile(tile.Kind, tile.Level, facesLeft);
                 View.TurnCookie(cell, facesLeft);
+                SaveRun();
             }
             else OpenChest(cell);
         }
@@ -169,6 +300,7 @@ namespace HamsterHoard
             View.AnimateChestOpen(cell, tile);
             Refresh();
             View.AnimateProducts(null, filled);
+            SaveRun();
         }
 
         internal void ReceiveChestMoves(int moves)
@@ -204,7 +336,11 @@ namespace HamsterHoard
             if (Guide == 1 || Guide == 2) Guide++;
             Phase = HoardPhase.Prepare;
             if (Swaps == 0 && pendingChestMoves == 0) BeginBattle();
-            else Refresh();
+            else
+            {
+                Refresh();
+                SaveRun();
+            }
         }
 
         IEnumerator Settle(Cell? target, Cell? source, bool guideOpening)
@@ -236,6 +372,14 @@ namespace HamsterHoard
             if (Guide > 0) { Guide = 0; StoreGuide(); }
             Phase = HoardPhase.Battle;
             Pointer.ResetGesture();
+            CreateBattle();
+            View.StashSnacks();
+            Refresh();
+            SaveRun();
+        }
+
+        void CreateBattle()
+        {
             Battle = new HoardBattle(Board, Level, Perks, Wave);
             Battle.EnemyDefeated = View.CheerForDefense;
             Battle.Fired = View.Fire;
@@ -248,9 +392,8 @@ namespace HamsterHoard
                 View.CastleHit();
                 if (CastleHealth == 0) Phase = HoardPhase.Lost;
                 Refresh();
+                if (Phase == HoardPhase.Lost) SaveRun();
             };
-            View.StashSnacks();
-            Refresh();
         }
 
         void WaveFinished()
@@ -279,8 +422,10 @@ namespace HamsterHoard
             if (cleared % 3 == 2)
             {
                 Hand = Perks.Deal(cardRandom, CastleHealth == CastleMaxHealth, includeWaveBonuses: cleared >= 8);
+                cardDraws += Hand.Length;
                 Phase = HoardPhase.Perk;
                 Refresh();
+                SaveRun();
             }
             else
             {
@@ -320,6 +465,7 @@ namespace HamsterHoard
             }
             Phase = HoardPhase.Prepare;
             Refresh();
+            SaveRun();
         }
 
         public void TogglePause()
@@ -329,6 +475,7 @@ namespace HamsterHoard
             Paused = !Paused;
             Pointer.ResetGesture();
             Refresh(false);
+            if (Paused) SaveRun();
         }
 
         public void ToggleCodex()

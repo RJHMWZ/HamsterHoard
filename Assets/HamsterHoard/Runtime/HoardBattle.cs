@@ -3,14 +3,16 @@ using System.Collections.Generic;
 
 namespace HamsterHoard
 {
+    [Serializable]
     public sealed class Guest
     {
         public int Order, Lane;
         public Neighbor Kind;
         public float Y, SpawnedAt, Health, Slow, HitPulse;
         public bool Called, Queued, Biting, Leaked;
-        internal int VaultRow;
-        internal float VaultTime = -1, VaultDuration, PreviousY;
+        [UnityEngine.SerializeField] internal int VaultRow;
+        [UnityEngine.SerializeField] internal float VaultTime = -1, VaultDuration;
+        internal float PreviousY;
         public bool Alive => Health > 0 && !Leaked;
     }
 
@@ -57,6 +59,61 @@ namespace HamsterHoard
         public Action<Shot> Fired;
         public Func<bool> Interrupted;
         public float Durability(Cell cell) => durability[cell.Index];
+
+        [Serializable]
+        internal struct SavedShot
+        {
+            public Snack Kind;
+            public DeviceStats Stats;
+            public int Source, Side;
+            public float Distance, Traveled;
+
+            internal SavedShot(Shot shot)
+            {
+                Kind = shot.Kind; Stats = shot.Stats; Source = shot.Source.Index; Side = shot.Side;
+                Distance = shot.Distance; Traveled = shot.Traveled;
+            }
+
+            internal Shot Restore() => new Shot { Kind = Kind, Stats = Stats, Source = Cell.FromIndex(Source),
+                Side = Side, Distance = Distance, Traveled = Traveled };
+            internal bool Valid => (uint)Source < HoardBoard.Count && (Kind == Snack.Seed || Kind == Snack.Cookie) &&
+                Side >= -1 && Side <= 1 && Distance > 0 && Traveled >= 0 && Traveled <= Distance;
+        }
+
+        [Serializable]
+        internal sealed class SaveState
+        {
+            public float Time;
+            public int Spawned;
+            public Arrival[] Pending;
+            public Guest[] Guests;
+            public SavedShot[] Shots;
+            public float[] Cooldown, Durability;
+
+            internal bool Valid => Time >= 0 && Spawned >= 0 && Pending != null && Guests != null && Shots != null &&
+                Cooldown?.Length == HoardBoard.Count && Durability?.Length == HoardBoard.Count &&
+                !Array.Exists(Pending, entry => (uint)entry.Lane >= HoardBoard.Cols || (uint)entry.Kind > (uint)Neighbor.Raccoon) &&
+                !Array.Exists(Guests, guest => guest == null || (uint)guest.Lane >= HoardBoard.Cols ||
+                    (uint)guest.Kind > (uint)Neighbor.Raccoon) && !Array.Exists(Shots, shot => !shot.Valid);
+        }
+
+        internal SaveState Capture() => new SaveState
+        {
+            Time = Time, Spawned = spawned, Pending = pending.ToArray(), Guests = guests.ToArray(),
+            Shots = shots.ConvertAll(shot => new SavedShot(shot)).ToArray(), Cooldown = cooldown, Durability = durability
+        };
+
+        internal void Restore(SaveState save)
+        {
+            Time = save.Time;
+            spawned = save.Spawned;
+            pending.Clear();
+            pending.AddRange(save.Pending);
+            guests.AddRange(save.Guests);
+            foreach (SavedShot shot in save.Shots) shots.Add(shot.Restore());
+            Array.Copy(save.Cooldown, cooldown, cooldown.Length);
+            Array.Copy(save.Durability, durability, durability.Length);
+        }
 
         public HoardBattle(HoardBoard board, HoardLevel level, PerkSet perks, Wave wave)
         {

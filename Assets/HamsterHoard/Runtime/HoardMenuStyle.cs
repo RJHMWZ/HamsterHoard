@@ -1,0 +1,195 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using static HamsterHoard.HoardView;
+using Object = UnityEngine.Object;
+
+namespace HamsterHoard
+{
+    internal sealed class HoardMenuButton : Button
+    {
+        bool held;
+        float pulseUntil;
+
+        public override void OnPointerDown(PointerEventData eventData)
+        {
+            base.OnPointerDown(eventData);
+            held = eventData.button == PointerEventData.InputButton.Left && IsInteractable();
+        }
+
+        public override void OnPointerUp(PointerEventData eventData)
+        {
+            base.OnPointerUp(eventData);
+            held = false;
+        }
+
+        public override void OnPointerExit(PointerEventData eventData)
+        {
+            base.OnPointerExit(eventData);
+            held = false;
+        }
+
+        internal void Pulse() => pulseUntil = Time.unscaledTime + .12f;
+
+        void Update()
+        {
+            float scale = IsInteractable() && (held || Time.unscaledTime < pulseUntil) ? .95f : 1;
+            transform.localScale = Vector3.Lerp(transform.localScale, Vector3.one * scale,
+                1 - Mathf.Exp(-22 * Time.unscaledDeltaTime));
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            held = false;
+            pulseUntil = 0;
+            transform.localScale = Vector3.one;
+        }
+    }
+
+    internal sealed class HoardMenuStyle : IDisposable
+    {
+        internal static readonly Color Ink = Hex(0x51301F), Dark = Hex(0x694027), Toast = Hex(0xBC793C);
+        internal static readonly Color Honey = Hex(0xF8CF79), Paper = Hex(0xFFF0CE), Foam = Hex(0xFFF9E8);
+        internal static readonly Color Mint = Hex(0xD8E6C4), Rose = Hex(0xF6C5AD), Forest = Hex(0x35604A);
+        internal static readonly Color Shade = new Color(.22f, .12f, .06f, .25f);
+        readonly Font font;
+        readonly HoardAudio audio;
+        readonly Sprite biscuit;
+
+        internal HoardMenuStyle(Font font, HoardAudio audio)
+        {
+            this.font = font;
+            this.audio = audio;
+            biscuit = MakeBiscuit();
+        }
+
+        internal static RectTransform Rect(Transform parent, string name, Rect bounds)
+        {
+            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            PlaceUiRect(rect, bounds);
+            return rect;
+        }
+
+        internal Image Surface(Transform parent, string name, Rect bounds, Color color)
+        {
+            var image = Rect(parent, name, bounds).gameObject.AddComponent<Image>();
+            image.sprite = biscuit;
+            image.type = Image.Type.Sliced;
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        internal static Image Art(Transform parent, string name, Rect bounds, Sprite sprite)
+        {
+            var image = Rect(parent, name, bounds).gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        internal Text Text(Transform parent, string value, Rect bounds, int size, Color color,
+            TextAnchor alignment = TextAnchor.MiddleCenter, bool bold = false)
+        {
+            var text = Rect(parent, "Text", bounds).gameObject.AddComponent<Text>();
+            text.font = font;
+            text.fontSize = size;
+            text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            text.alignment = alignment;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.color = color;
+            text.text = value;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        internal HoardMenuButton Button(Transform parent, string name, Rect bounds, Color color, Action click)
+        {
+            float w = bounds.width, h = bounds.height;
+            var root = Rect(parent, name, bounds);
+            Surface(root, "Pressed wafer shadow", new Rect(0, 5, w, h), Shade);
+            Surface(root, "Cocoa outline", new Rect(0, 0, w, h), Dark);
+            Surface(root, "Baked edge", new Rect(2, 2, w - 4, h - 4), Toast);
+            var top = Surface(root, "Icing", new Rect(4, 4, w - 8, h - 10), color);
+            top.raycastTarget = true;
+            var button = root.gameObject.AddComponent<HoardMenuButton>();
+            button.targetGraphic = top;
+            button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = Hex(0xFFF1D6);
+            colors.selectedColor = Hex(0xFFF1D6);
+            colors.pressedColor = Hex(0xE8C293);
+            colors.disabledColor = Hex(0xC3AA87);
+            colors.fadeDuration = .10f;
+            button.colors = colors;
+            button.onClick.AddListener(() =>
+            {
+                audio.PlayTap();
+                button.Pulse();
+                click();
+            });
+            return button;
+        }
+
+        internal HoardMenuButton Action(Transform parent, string title, Rect bounds, Color color, Action click)
+        {
+            var button = Button(parent, title, bounds, color, click);
+            Text(button.transform, title, new Rect(0, 0, bounds.width, bounds.height - 3), 23,
+                color == Forest ? Foam : Ink, bold: true);
+            return button;
+        }
+
+        internal CanvasGroup Panel(Transform parent, string name, float width, float height)
+        {
+            var root = Rect(parent, name, new Rect((Width - width) * .5f, (Height - height) * .5f, width, height));
+            void Layer(string label, Vector2 lowerInset, Vector2 upperInset, Color color)
+            {
+                var layer = Surface(root, label, new Rect(0, 0, width, height), color).rectTransform;
+                layer.anchorMin = Vector2.zero;
+                layer.anchorMax = Vector2.one;
+                layer.offsetMin = lowerInset;
+                layer.offsetMax = -upperInset;
+            }
+            Layer("Ground shadow", new Vector2(-3, -15), new Vector2(-3, 13), Shade);
+            Layer("Chocolate shell", Vector2.zero, Vector2.zero, Ink);
+            Layer("Toasted crust", new Vector2(3, 3), new Vector2(3, 3), Toast);
+            Layer("Shortbread rim", new Vector2(7, 8), new Vector2(7, 7), Honey);
+            Layer("Wafer inset", new Vector2(13, 14), new Vector2(13, 13), Hex(0xDDA36A));
+            Layer("Cream filling", new Vector2(16, 18), new Vector2(16, 16), Paper);
+            return root.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        static Sprite MakeBiscuit()
+        {
+            const int size = 72, rim = 16;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            { name = "Wafer stamp", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float a = Mathf.Min(x + .5f, size - x - .5f), b = Mathf.Min(y + .5f, size - y - .5f);
+                float corner = Mathf.Min(Mathf.Min(a, b) - 1.1f, (a + b - 12.2f) * .707f);
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(corner + .5f) * 255));
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f, 100, 0,
+                SpriteMeshType.FullRect, Vector4.one * rim);
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
+        public void Dispose()
+        {
+            Object.Destroy(biscuit.texture);
+            Object.Destroy(biscuit);
+        }
+    }
+}
