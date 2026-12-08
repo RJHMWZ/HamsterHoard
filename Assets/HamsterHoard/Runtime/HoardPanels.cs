@@ -10,17 +10,6 @@ namespace HamsterHoard
         static readonly Color Ink = Hex(0x283D32), Muted = Hex(0x59695D), Forest = Hex(0x284A3B);
         static readonly Color Paper = Hex(0xFFF8E9), Linen = Hex(0xF4E8D4), Border = Hex(0xDBC8AA);
         static readonly Color Sage = Hex(0xDFEADB), Peach = Hex(0xF9DFC0), Rose = Hex(0xF4D8E4);
-        static readonly Color[] FamilyColors = { Sage, Peach, Rose, Linen, Peach };
-        static readonly string[] DeviceNames = { "瓜子连发器", "曲奇投掷器", "果冻减速区", "核桃路障", "步数宝箱" };
-        static readonly string[] DeviceNotes =
-        {
-            "沿同一列向入口发射瓜子，命中路径上的第一个敌人。",
-            "轻点切换左右朝向，只攻击朝向一侧的敌人。",
-            "敌人踩进粉色格会减速，重叠时取最强效果。",
-            "暂时堵住一路，敌人啃碎路障后才能通过。",
-            "同级箱子三合一，最高级只能点开领取。"
-        };
-        static readonly string[] ChestTiers = { "普通箱", "奖励箱", "高级箱", "典藏箱" };
         static readonly string[] PerkNames = { "再囤一口", "巨型瓜子", "曲奇碎一地", "超黏果冻", "双层核桃壳",
             "私房零食", "备用步数", "额外弹药", "临时加固" };
         static readonly string[] PerkNotes =
@@ -34,22 +23,16 @@ namespace HamsterHoard
 
         readonly Font font;
         readonly HoardVisuals art;
-        readonly HoardGame game;
-        readonly RectTransform overlay, menu, perks, catalogue;
+        readonly RectTransform overlay, menu, perks;
         readonly Image menuIcon;
-        readonly Text menuTitle, menuStatus, restartText, collectionCount, detailTitle, detailNote;
-        readonly Image detailSurface;
-        readonly RectTransform[] tierRows = new RectTransform[Tile.MaxLevel + 1];
-        readonly Text[] tierValues = new Text[Tile.MaxLevel + 1], tierNames = new Text[Tile.MaxLevel + 1];
-        readonly Image[] tierIcons = new Image[Tile.MaxLevel + 1];
-        readonly Image[] collectionIcons = new Image[DeviceNames.Length], collectionSurfaces = new Image[DeviceNames.Length];
-        readonly Text[] collectionStates = new Text[DeviceNames.Length], perkTitles = new Text[3], perkNotes = new Text[3];
+        readonly Text menuTitle, menuStatus, restartText;
+        readonly Text[] perkTitles = new Text[3], perkNotes = new Text[3];
         readonly Image[] perkIcons = new Image[3];
         readonly Button pauseCatalogue, returnHome;
         internal Button ReturnHomeButton => returnHome;
-        int selectedDevice = -1;
 
-        internal readonly Button Continue, Restart, OpenCatalogue, CloseCatalogue;
+        internal HoardCatalogue Catalogue { get; }
+        internal readonly Button Continue, Restart, OpenCatalogue;
         internal readonly Button[] PerkButtons = new Button[3];
         internal readonly Text DayLabel;
         int displayedDay;
@@ -57,7 +40,6 @@ namespace HamsterHoard
 
         internal HoardPanels(HoardView view, HoardGame game)
         {
-            this.game = game;
             font = view.Swaps.font;
             art = view.Art;
             if (!PanelShape) PanelShape = MakePanelShape();
@@ -101,34 +83,7 @@ namespace HamsterHoard
                 Label(row.transform, "→", new Rect(395, 10, 43, 72), 26, Forest, TextAnchor.MiddleCenter);
             }
 
-            catalogue = Panel(overlay, "Device catalogue", 514, 791);
-            RectTransform header = Surface(catalogue, "Catalogue header", new Rect(12, 12, 490, 111), Forest).rectTransform;
-            Label(header, "道具图鉴", new Rect(25, 13, 336, 50), 35, Paper, bold: true);
-            collectionCount = Label(header, "", new Rect(26, 65, 330, 29), 19, Sage);
-            CloseCatalogue = Action(header, "关闭", new Rect(381, 33, 83, 45), Sage, game.ToggleCodex, 19);
-            for (int i = 0; i < DeviceNames.Length; i++)
-            {
-                int entry = i;
-                bool chest = i == (int)Snack.SwapBox - 1;
-                var tab = CreateButton(catalogue, DeviceNames[i], new Rect(22 + 241 * (i % 2), 142 + 91 * (i / 2), chest ? 470 : 229, 81),
-                    FamilyColors[i], () => { selectedDevice = entry; DrawCatalogue(); });
-                collectionSurfaces[i] = tab.image;
-                collectionIcons[i] = Art(tab.transform, new Rect(14, 13, 55, 55));
-                Label(tab.transform, DeviceNames[i], new Rect(80, 14, 142, 26), 21, Ink, bold: true);
-                collectionStates[i] = Label(tab.transform, "", new Rect(80, 44, 137, 23), 17, Muted);
-            }
-            detailSurface = Surface(catalogue, "Device details", new Rect(22, 425, 470, 342), Linen);
-            Transform detail = detailSurface.transform;
-            detailTitle = Label(detail, "", new Rect(19, 17, 430, 37), 27, Ink, bold: true);
-            detailNote = Label(detail, "", new Rect(20, 60, 430, 54), 20, Muted, TextAnchor.UpperLeft);
-            for (int i = 0; i < tierRows.Length; i++)
-            {
-                RectTransform row = Surface(detail, $"Device tier {i + 1}", new Rect(12, 112 + i * 55, 446, 49), Paper).rectTransform;
-                tierRows[i] = row;
-                tierIcons[i] = Art(row, new Rect(11, 5, 39, 39));
-                tierNames[i] = Label(row, "", new Rect(64, 0, 76, 49), 19, Ink, bold: true);
-                tierValues[i] = Label(row, "", new Rect(145, 0, 287, 49), 18, Muted);
-            }
+            Catalogue = new HoardCatalogue(overlay, view, game);
             overlay.gameObject.SetActive(false);
         }
 
@@ -145,7 +100,6 @@ namespace HamsterHoard
             overlay.gameObject.SetActive(showMenu || showPerks || state.CodexOpen);
             menu.gameObject.SetActive(showMenu);
             perks.gameObject.SetActive(showPerks);
-            catalogue.gameObject.SetActive(state.CodexOpen);
             if (showMenu)
             {
                 menuIcon.sprite = state.Paused ? art.HamsterIdle : art.HamsterWorried;
@@ -171,7 +125,7 @@ namespace HamsterHoard
                     perkIcons[i].sprite = art.Tile(new Tile(PerkIcons[p]));
                 }
             }
-            if (state.CodexOpen) DrawCatalogue();
+            Catalogue.SetOpen(state.CodexOpen);
         }
 
         internal static string FormatDay(int day)
@@ -185,66 +139,10 @@ namespace HamsterHoard
             return $"第{prefix}十{suffix}天";
         }
 
-        void DrawCatalogue()
-        {
-            int unlocked = 0;
-            for (int i = 0; i < DeviceNames.Length; i++)
-            {
-                Snack kind = (Snack)(i + 1);
-                int tier = game.UnlockedLevel(kind);
-                if (tier > 0)
-                {
-                    unlocked++;
-                    if (selectedDevice < 0) selectedDevice = i;
-                }
-                collectionIcons[i].sprite = art.Tile(new Tile(kind, tier));
-                collectionIcons[i].color = tier > 0 ? Color.white : new Color(.70f, .72f, .68f, .68f);
-                collectionStates[i].text = kind == Snack.SwapBox ? ChestTiers[tier] : tier > 0 ? $"已解锁至等级 {tier}" : "未解锁";
-            }
-            if (selectedDevice < 0) selectedDevice = 0;
-            for (int i = 0; i < collectionSurfaces.Length; i++)
-                collectionSurfaces[i].color = i == selectedDevice ? FamilyColors[i] : Linen;
-
-            collectionCount.text = $"已解锁 {unlocked} / {DeviceNames.Length} 种";
-            Snack selected = (Snack)(selectedDevice + 1);
-            int highest = game.UnlockedLevel(selected);
-            detailSurface.color = FamilyColors[selectedDevice];
-            detailTitle.text = DeviceNames[selectedDevice];
-            bool chest = selected == Snack.SwapBox;
-            detailNote.text = highest > 0 || chest ? DeviceNotes[selectedDevice] : "合成这个道具后解锁效果说明。";
-            for (int i = 0; i < tierRows.Length; i++)
-            {
-                bool show = chest || i < Tile.MaxLevel;
-                tierRows[i].gameObject.SetActive(show);
-                if (!show) continue;
-                Layout(tierRows[i], new Rect(12, chest ? 112 + i * 55 : 121 + i * 69, 446, 49));
-                int tier = chest ? i : i + 1;
-                bool discovered = tier <= highest;
-                var tile = new Tile(selected, discovered ? tier : 0);
-                tierNames[i].text = chest ? ChestTiers[tier] : $"等级 {tier}";
-                tierIcons[i].sprite = art.Tile(tile);
-                tierIcons[i].color = discovered ? Color.white : new Color(.65f, .66f, .63f, .50f);
-                tierValues[i].text = !discovered ? "未解锁" : chest ? DescribeChest(tile) : Describe(selected, game.Level.BaseStats(tile));
-            }
-        }
-
-        static string DescribeChest(Tile tile) => tile.ChestMoves > 0 ? $"点开领取 +{tile.ChestMoves} 步" : "三个普通箱合成一个奖励箱";
-
         internal Text ChestLabel(Transform parent)
         {
             Transform plate = Surface(parent, "Chest moves", new Rect(-19, 6, 38, 21), Forest).transform;
             return Label(plate, "", new Rect(0, 0, 38, 21), 16, Paper, TextAnchor.MiddleCenter, true);
-        }
-
-        static string Describe(Snack kind, DeviceStats stats)
-        {
-            switch (kind)
-            {
-                case Snack.Seed: return $"伤害 {stats.Damage:g}    射程 {stats.Range:g} 格\n间隔 {stats.Interval:g} 秒";
-                case Snack.Cookie: return $"伤害 {stats.Damage:g}    横向射程 {stats.Range:g} 格\n溅射 {stats.Splash:g} 格    间隔 {stats.Interval:g} 秒";
-                case Snack.Jelly: return $"减速 {stats.Slow * 100:0}%    半径 {stats.AreaRadius:g} 格";
-                default: return $"耐久 {stats.Durability:g}";
-            }
         }
 
         static RectTransform Panel(Transform parent, string name, float width, float height)

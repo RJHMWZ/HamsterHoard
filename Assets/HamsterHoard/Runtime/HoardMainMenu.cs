@@ -8,7 +8,7 @@ using static HamsterHoard.HoardView;
 
 namespace HamsterHoard
 {
-    internal sealed class HoardMainMenu : IDisposable
+    internal sealed class HoardMainMenu
     {
         readonly HoardView view;
         readonly HoardGame game;
@@ -51,7 +51,7 @@ namespace HamsterHoard
             this.view = view;
             this.game = game;
             audio = view.Audio;
-            style = new HoardMenuStyle(view.Swaps.font, audio);
+            style = view.MenuStyle;
             Transform home = view.Home.transform;
             foreach (Transform child in home) child.gameObject.SetActive(false);
 
@@ -386,6 +386,5 @@ namespace HamsterHoard
             Back();
         }
 
-        public void Dispose() => style.Dispose();
     }
 }

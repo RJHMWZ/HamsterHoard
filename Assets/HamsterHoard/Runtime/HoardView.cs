@@ -49,6 +49,7 @@ namespace HamsterHoard
         public float Clock { get; private set; }
         internal HoardPanels Panels { get; private set; }
         internal HoardMainMenu MainMenu { get; private set; }
+        internal HoardMenuStyle MenuStyle { get; private set; }
         internal HoardAudio Audio { get; private set; }
 
         readonly List<HoardUnitView> depthOrder = new List<HoardUnitView>();
@@ -113,6 +114,7 @@ namespace HamsterHoard
             Overlay.SetActive(false);
             SetUpChestRewards();
             Audio = new HoardAudio(gameObject, Art);
+            MenuStyle = new HoardMenuStyle(Swaps.font, Audio);
             MergeRing = MakeMergeRing();
             MainMenu = new HoardMainMenu(this, game);
             Panels = new HoardPanels(this, game);
@@ -131,11 +133,13 @@ namespace HamsterHoard
         {
             FitSafeArea();
             MainMenu?.Tick(Time.unscaledDeltaTime);
+            Panels?.Catalogue.Tick(Time.unscaledDeltaTime);
         }
 
         void OnDestroy()
         {
-            MainMenu?.Dispose();
+            Panels?.Catalogue.Dispose();
+            MenuStyle?.Dispose();
             if (!MergeRing) return;
             Destroy(MergeRing.texture);
             Destroy(MergeRing);

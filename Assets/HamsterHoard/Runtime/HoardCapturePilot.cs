@@ -52,12 +52,18 @@ namespace HamsterHoard
 
         IEnumerator Run(string mode)
         {
-            int height = mode == "narrow" || mode == "endless" || mode == "menu-narrow" ? 2362 : 1920;
+            int height = mode == "narrow" || mode == "endless" || mode.EndsWith("-narrow", StringComparison.Ordinal) ? 2362 : 1920;
             Require(Screen.width == 1080 && Screen.height == height, "Game View preset");
             Require(game.Phase == HoardPhase.Home && game.View.Home.activeSelf, "Normal scene entrance");
             if (mode == "menu" || mode == "menu-narrow")
             {
                 using var flow = RequireMainMenu(mode == "menu-narrow");
+                while (flow.MoveNext()) yield return flow.Current;
+                yield break;
+            }
+            if (mode == "codex" || mode == "codex-narrow")
+            {
+                var flow = RequireCatalogue(mode == "codex-narrow");
                 while (flow.MoveNext()) yield return flow.Current;
                 yield break;
             }
@@ -609,6 +615,57 @@ namespace HamsterHoard
             return false;
         }
 
+        IEnumerator RequireCatalogue(bool narrow)
+        {
+            var catalogue = game.View.Panels.Catalogue;
+            var homeButton = game.View.Home.transform.Find("Home actions/图鉴").GetComponent<UnityEngine.UI.Button>();
+            Click(homeButton);
+            Require(game.CodexOpen && game.Phase == HoardPhase.Home, "Home opens the catalogue");
+            yield return new WaitForSecondsRealtime(.2f);
+            Click(catalogue.Tab(0));
+            yield return new WaitForSecondsRealtime(.2f);
+            var book = catalogue.Tab(0).transform.parent;
+            VerifyCatalogueText(book, "瓜子连发器", "间隔", "等级 3");
+            RequireProjectSprites();
+            yield return new WaitForEndOfFrame();
+            Capture(narrow ? "Temp/HoardCodex-narrow.png" : "Temp/HoardCodex-seed.png");
+            for (int i = 1; i < 4; i++)
+            {
+                Click(catalogue.Tab(i));
+                Require(catalogue.Tab(i).transform.Find("Index ink").GetComponent<UnityEngine.UI.Image>().enabled,
+                    "The selected item is visibly bookmarked");
+            }
+            Click(catalogue.Tab(1));
+            yield return new WaitForSecondsRealtime(.2f);
+            VerifyCatalogueText(book, "曲奇投掷器", "横向射程", "溅射");
+            yield return new WaitForEndOfFrame();
+            if (!narrow) Capture("Temp/HoardCodex-cookie.png");
+            Click(catalogue.Tab(4));
+            yield return new WaitForSecondsRealtime(.2f);
+            VerifyCatalogueText(book, "步数宝箱", "三合一", "典藏箱");
+            yield return new WaitForEndOfFrame();
+            if (!narrow) Capture("Temp/HoardCodex-chest.png");
+            Click(catalogue.Close);
+            Require(!game.CodexOpen && game.Phase == HoardPhase.Home, "Closing the catalogue returns home");
+            game.EnterField();
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            Capture("Temp/HoardCodex-field-entry.png");
+            Click(game.View.Panels.OpenCatalogue);
+            yield return new WaitForSecondsRealtime(.2f);
+            Require(game.CodexOpen && !game.CanInteract, "Catalogue pauses board input");
+            Click(catalogue.Close);
+            Require(!game.CodexOpen && game.CanInteract, "Closing the catalogue restores board input");
+        }
+
+        static void VerifyCatalogueText(Transform book, params string[] expected)
+        {
+            var labels = book.GetComponentsInChildren<UnityEngine.UI.Text>();
+            foreach (string value in expected)
+                Require(Array.Exists(labels, label => label.enabled && label.text == value &&
+                    label.cachedTextGenerator.characterCountVisible > 0), "Catalogue renders " + value);
+        }
+
         IEnumerator<object> RequireMainMenu(bool narrow)
         {
             const string preview = "Temp/HoardMenu-";
@@ -782,7 +839,7 @@ namespace HamsterHoard
         {
             var textures = new HashSet<string> { "BoardMat", "SnackCastle", "HamsterExpressions", "EnemyMouse",
                 "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge", "MouseBurrow",
-                "BakeryGround", "Wafer stamp" };
+                "BakeryGround", "Wafer stamp", "Catalogue print" };
             Require(game.View.FieldMat.sprite.texture.name == "BoardMat" && game.View.Castle.sprite.texture.name == "SnackCastle" &&
                 game.View.Art.MouseRunUp[0].texture.name == "EnemyMouse", "Board, castle, and enemy artwork use the separated textures");
             foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))

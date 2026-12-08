@@ -44,7 +44,7 @@ namespace HamsterHoard
                 var scene = EditorSceneManager.GetActiveScene();
                 if (scene.path != "Assets/HamsterHoard/Scenes/HamsterHoard.unity" || scene.isDirty)
                     throw new InvalidOperationException("Open saved HamsterHoard before running pilot.");
-                int index = SelectSize(mode == "narrow" || mode == "endless" || mode == "menu-narrow" ? "1080x2362" : "手机3");
+                int index = SelectSize(mode == "narrow" || mode == "endless" || mode.EndsWith("-narrow", StringComparison.Ordinal) ? "1080x2362" : "手机3");
                 SessionState.SetInt("HoardPilotOriginalGameView", index);
                 File.WriteAllText(Work + ".mode", mode);
                 launching = mode;

@@ -108,13 +108,16 @@ namespace HamsterHoard
             return text;
         }
 
-        internal HoardMenuButton Button(Transform parent, string name, Rect bounds, Color color, Action click)
+        internal HoardMenuButton Button(Transform parent, string name, Rect bounds, Color color, Action click, bool flat = false)
         {
             float w = bounds.width, h = bounds.height;
             var root = Rect(parent, name, bounds);
-            Surface(root, "Pressed wafer shadow", new Rect(0, 5, w, h), Shade);
-            Surface(root, "Cocoa outline", new Rect(0, 0, w, h), Dark);
-            Surface(root, "Baked edge", new Rect(2, 2, w - 4, h - 4), Toast);
+            if (!flat)
+            {
+                Surface(root, "Pressed wafer shadow", new Rect(0, 5, w, h), Shade);
+                Surface(root, "Cocoa outline", new Rect(0, 0, w, h), Dark);
+                Surface(root, "Baked edge", new Rect(2, 2, w - 4, h - 4), Toast);
+            }
             var top = Surface(root, "Icing", new Rect(4, 4, w - 8, h - 10), color);
             top.raycastTarget = true;
             var button = root.gameObject.AddComponent<HoardMenuButton>();
