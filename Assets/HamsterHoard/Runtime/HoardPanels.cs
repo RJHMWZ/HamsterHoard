@@ -153,7 +153,7 @@ namespace HamsterHoard
             catalogue.gameObject.SetActive(state.CodexOpen);
             if (showMenu)
             {
-                menuIcon.sprite = state.Paused ? art.Hamster : art.HamsterHug;
+                menuIcon.sprite = state.Paused ? art.HamsterIdle : art.HamsterWorried;
                 menuTitle.text = state.Paused ? "暂停" : "城堡失守";
                 menuStatus.text = state.Paused
                     ? $"{DayLabel.text}    ·    城堡 {state.CastleHealth} / {HoardGame.CastleMaxHealth}"

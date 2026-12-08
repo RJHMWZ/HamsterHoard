@@ -36,8 +36,14 @@ MonoBehaviour:
     - {fileID: -401473022, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
     - {fileID: -123508685, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
     - {fileID: 1371751566, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
-  Hamster: {fileID: -759774382, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
-  HamsterHug: {fileID: -600848097, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  HamsterIdle: {fileID: -759774382, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  HamsterWorried: {fileID: -600848097, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  HamsterCute: {fileID: -200296249, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  HamsterSleep: {fileID: 1576118734, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  HamsterStrict: {fileID: 1293453424, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  HamsterSurprised: {fileID: -1769558393, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  HamsterHappy: {fileID: -1204644658, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
+  HamsterBigHappy: {fileID: 1687080945, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
   FieldMat: {fileID: 967064843, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
   Castle: {fileID: 1121021398, guid: f7b5eae63192d6b4ba1b02c8baa9ea69, type: 3}
   Chests:

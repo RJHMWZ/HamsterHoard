@@ -62,6 +62,8 @@ namespace HamsterHoard
             {
                 IEnumerator endless = RequireEndlessTransition();
                 while (endless.MoveNext()) yield return endless.Current;
+                IEnumerator faces = RequireHamsterExpressions();
+                while (faces.MoveNext()) yield return faces.Current;
                 yield break;
             }
             var launcher = new Cell(2, 4);
@@ -350,6 +352,64 @@ namespace HamsterHoard
             game.Restart(false);
             Require(game.WaveIndex == 0 && game.BestWave == openingWaves && game.View.Panels.DayLabel.text == "第一天",
                 "Restart returns to the first day and retains the record");
+        }
+
+        IEnumerator RequireHamsterExpressions()
+        {
+            testLevel.Waves[0] = new Wave(new Arrival(0, 1, Neighbor.Mouse, 1, 0), new Arrival(0, 0, Neighbor.Mouse, 1, 0));
+            game.Restart(false);
+            game.Board[new Cell(6, 1)] = new Tile(Snack.Seed, 3);
+            game.View.DrawBoard(game.Board);
+
+            var hero = game.View.Hamster;
+            var castle = game.View.Castle;
+            Vector2 heroPosition = hero.rectTransform.anchoredPosition, castlePosition = castle.rectTransform.anchoredPosition;
+            Vector3 heroScale = hero.rectTransform.localScale;
+            Quaternion heroRotation = hero.rectTransform.localRotation;
+            Vector2 spriteSize = hero.sprite.rect.size, spritePivot = hero.sprite.pivot;
+            void Face(string name)
+            {
+                Require(hero.sprite && hero.sprite.name == "Hero_Hamster_" + name && hero.sprite.rect.size == spriteSize &&
+                    hero.sprite.pivot == spritePivot && hero.rectTransform.anchoredPosition == heroPosition &&
+                    hero.rectTransform.localScale == heroScale && hero.rectTransform.localRotation == heroRotation &&
+                    castle.rectTransform.anchoredPosition == castlePosition, $"Aligned and stationary hamster expression: {name}");
+            }
+
+            Face("Idle");
+            game.View.TickEffects(2.1f);
+            Face("Cute");
+            game.View.TickEffects(6f);
+            Face("Sleep");
+            Tap(new Cell(2, 4));
+            game.View.TickEffects(0);
+            Face("Idle");
+
+            IEnumerator planning = SpendMoves();
+            while (planning.MoveNext()) yield return planning.Current;
+            Face("Strict");
+            HoardBattle battle = game.Battle;
+            battle.Tick(.01f);
+            Guest target = battle.Guests[0], intruder = battle.Guests[1];
+            target.Y = 1.1f;
+            game.View.TickEffects(0);
+            Face("Worried");
+            target.Y = 6.45f;
+            target.Health = 1;
+            battle.Tick(.05f);
+            game.View.TickEffects(0);
+            Require(!target.Alive, "A real shot triggers the celebration");
+            Face("Happy");
+            intruder.Y = HoardBattle.GoalY + .01f;
+            battle.Tick(.05f);
+            Face("Surprised");
+            game.View.TickEffects(.1f);
+            Require(castle.color != Color.white, "The castle flashes on damage while staying in place");
+            game.View.TickEffects(.25f);
+            Face("Worried");
+            float limit = game.View.Clock + 3;
+            while (game.Phase == HoardPhase.Battle && game.View.Clock < limit) yield return null;
+            Require(game.Phase == HoardPhase.Results, "The day clears after the remaining enemies are gone");
+            Face("BigHappy");
         }
 
         IEnumerator RequireSnackReveal()

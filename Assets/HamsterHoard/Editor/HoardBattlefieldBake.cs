@@ -60,8 +60,14 @@ namespace HamsterHoard
 
             art.FieldMat = sprites["Board_Green_8x8"];
             art.Castle = sprites["Base_SnackCastle"];
-            art.Hamster = sprites["Hero_Hamster_Idle"];
-            art.HamsterHug = sprites["Hero_Hamster_Worried"];
+            art.HamsterIdle = sprites["Hero_Hamster_Idle"];
+            art.HamsterWorried = sprites["Hero_Hamster_Worried"];
+            art.HamsterCute = sprites["Hero_Hamster_Cute"];
+            art.HamsterSleep = sprites["Hero_Hamster_Sleep"];
+            art.HamsterStrict = sprites["Hero_Hamster_Strict"];
+            art.HamsterSurprised = sprites["Hero_Hamster_Surprised"];
+            art.HamsterHappy = sprites["Hero_Hamster_Happy"];
+            art.HamsterBigHappy = sprites["Hero_Hamster_BigHappy"];
             art.MouseRunUp = Enumerable.Range(0, 4).Select(i => sprites[$"Enemy_Mouse_Run_Up_{i:00}"]).ToArray();
             art.Chests = Levels("Chest", 4);
             art.Seed.Snack = sprites["Snack_SunflowerSeed"];
@@ -184,7 +190,7 @@ namespace HamsterHoard
 
             view.TipArrow = SetGlyph(view.TipBox.parent.Find("Guide to source cell"), font, "\u2193", 25, ink);
             view.TipArrow.enabled = false;
-            view.Home.transform.Find("Title little hamster").GetComponent<Image>().sprite = view.Art.Hamster;
+            view.Home.transform.Find("Title little hamster").GetComponent<Image>().sprite = view.Art.HamsterIdle;
             view.Overlay.transform.Find("Modal star").GetComponent<Image>().sprite = view.Art.Chests[0];
         }
 

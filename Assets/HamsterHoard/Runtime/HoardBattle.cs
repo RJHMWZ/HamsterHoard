@@ -51,6 +51,7 @@ namespace HamsterHoard
         public IReadOnlyList<Shot> Shots => shots;
         public bool Complete => Pending == 0 && guests.Count == 0;
         public Action<Guest> ReachedCastle;
+        public Action EnemyDefeated;
         public Action<Cell> WallBroken;
         public Action<Shot, Guest> Impact;
         public Action<Shot> Fired;
@@ -286,10 +287,11 @@ namespace HamsterHoard
             return true;
         }
 
-        static void Hit(Guest guest, float damage)
+        void Hit(Guest guest, float damage)
         {
             guest.Health -= damage;
             guest.HitPulse = .19f;
+            if (guest.Health <= 0) EnemyDefeated?.Invoke();
         }
     }
 }

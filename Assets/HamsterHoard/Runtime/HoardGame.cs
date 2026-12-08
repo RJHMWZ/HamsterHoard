@@ -236,6 +236,7 @@ namespace HamsterHoard
             Phase = HoardPhase.Battle;
             Pointer.ResetGesture();
             Battle = new HoardBattle(Board, Level, Perks, Wave);
+            Battle.EnemyDefeated = View.CheerForDefense;
             Battle.Fired = View.Fire;
             Battle.Impact = View.Impact;
             Battle.WallBroken = cell => { View.BreakWall(cell); View.DrawBoard(Board); };

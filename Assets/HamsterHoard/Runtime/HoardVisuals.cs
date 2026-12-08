@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace HamsterHoard
 {
@@ -13,7 +14,10 @@ namespace HamsterHoard
     public sealed class HoardVisuals : ScriptableObject
     {
         public SnackArt Seed, Cookie, Jelly, Walnut;
-        public Sprite Hamster, HamsterHug, FieldMat, Castle;
+        [FormerlySerializedAs("Hamster")] public Sprite HamsterIdle;
+        [FormerlySerializedAs("HamsterHug")] public Sprite HamsterWorried;
+        public Sprite HamsterCute, HamsterSleep, HamsterStrict, HamsterSurprised, HamsterHappy, HamsterBigHappy;
+        public Sprite FieldMat, Castle;
         public Sprite[] Chests;
         public Sprite[] MouseRunUp;
 
