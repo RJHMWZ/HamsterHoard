@@ -14,8 +14,10 @@ namespace HamsterHoard
     {
         const string Root = "Assets/HamsterHoard/";
         const string ScenePath = Root + "Scenes/HamsterHoard.unity";
-        const string AtlasPath = Root + "Art/All.png";
-        const string BurrowPath = Root + "Art/MouseBurrow.png";
+        const string ArtPath = Root + "Art/";
+        const string BurrowPath = ArtPath + "MouseBurrow.png";
+        static readonly string[] SpriteFiles = { "BoardMat", "SnackCastle", "HamsterExpressions", "EnemyMouse",
+            "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge" };
 
         [MenuItem("Tools/Hamster Hoard/Save battle mat scene")]
         public static void Bake()
@@ -30,7 +32,8 @@ namespace HamsterHoard
 
             var game = Object.FindObjectOfType<HoardGame>();
             var view = game.View;
-            var sprites = AssetDatabase.LoadAllAssetsAtPath(AtlasPath).OfType<Sprite>().ToDictionary(sprite => sprite.name);
+            var sprites = SpriteFiles.SelectMany(name => AssetDatabase.LoadAllAssetsAtPath(ArtPath + name + ".png"))
+                .OfType<Sprite>().ToDictionary(sprite => sprite.name);
             BindArt(view.Art, sprites);
 
             ClearLegacyImages(scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Image>(true)));
@@ -58,7 +61,7 @@ namespace HamsterHoard
                 .Select(level => sprites.Values.Single(sprite => sprite.name.StartsWith($"{family}_Lv{level:00}_", StringComparison.Ordinal)))
                 .ToArray();
 
-            art.FieldMat = sprites["Board_Green_8x8"];
+            art.FieldMat = sprites["Board_Shortbread_8x8"];
             art.Castle = sprites["Base_SnackCastle"];
             art.HamsterIdle = sprites["Hero_Hamster_Idle"];
             art.HamsterWorried = sprites["Hero_Hamster_Worried"];
@@ -109,7 +112,7 @@ namespace HamsterHoard
             {
                 if (!image.sprite) continue;
                 string path = AssetDatabase.GetAssetPath(image.sprite);
-                if (path == AtlasPath || path == BurrowPath) continue;
+                if (path.StartsWith(ArtPath, StringComparison.Ordinal)) continue;
                 image.sprite = null;
                 image.type = Image.Type.Simple;
                 RecordOverride(image);
@@ -121,10 +124,7 @@ namespace HamsterHoard
         static void LayoutBattlefield(HoardGame game)
         {
             var view = game.View;
-            Place(view.FieldMat.rectTransform, new Rect(HoardView.BoardX, HoardView.BoardY, HoardView.BoardWidth, HoardView.BoardHeight));
-            var defenders = (RectTransform)view.Castle.transform.parent;
-            defenders.anchoredPosition = new Vector2(defenders.anchoredPosition.x, -HoardView.BattlefieldOffsetY);
-
+            Place(view.FieldMat.rectTransform, new Rect(0, 0, HoardView.BoardWidth, HoardView.BoardHeight));
             for (int i = 0; i < view.Cells.Length; i++)
             {
                 var marker = (RectTransform)view.Cells[i].transform;
@@ -139,7 +139,7 @@ namespace HamsterHoard
         static void RefreshInterface(HoardView view, Dictionary<string, Sprite> sprites)
         {
             Transform canvas = view.transform;
-            Transform background = canvas.Find("Quiet wooden desktop");
+            Transform background = canvas.Find("Bakery ground");
             if (background)
             {
                 if (background.TryGetComponent<AspectRatioFitter>(out var fitter)) Object.DestroyImmediate(fitter);
@@ -147,7 +147,9 @@ namespace HamsterHoard
                 rect.anchorMin = Vector2.zero;
                 rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
-                background.GetComponent<Image>().color = HoardView.Hex(0xF5E8CC);
+                var image = background.GetComponent<Image>();
+                image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(ArtPath + "BakeryGround.png");
+                image.color = Color.white;
             }
             Remove(view.Castle.transform.parent, "Red flag");
 
@@ -156,7 +158,7 @@ namespace HamsterHoard
             Color ink = HoardView.Hex(0x3D6050);
             SetGlyph(view.Pause.transform.Find("Pause icon"), font, "\u2161", 19, ink);
             Place((RectTransform)view.Pause.transform, new Rect(48, 45, 44, 44));
-            Place((RectTransform)view.Skip.transform, new Rect(461, 1061, 85, 44));
+            Place((RectTransform)view.Skip.transform, new Rect(461, 104, 85, 44));
             Remove(hud, "Start defense");
 
             Remove(hud, "Castle health badge");
@@ -208,8 +210,8 @@ namespace HamsterHoard
                 importer.SaveAndReimport();
             }
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(BurrowPath);
-            RectTransform root = FindOrCreateRect(view.Stage, "Mouse burrows",
-                new Rect(0, 0, HoardView.Width, HoardView.Height));
+            RectTransform root = FindOrCreateRect(view.BoardRoot, "Mouse burrows",
+                new Rect(0, 0, HoardView.BoardWidth, HoardView.BoardHeight));
             root.SetAsLastSibling();
             root.SetSiblingIndex(view.GroundUnits.GetSiblingIndex());
             const float width = 68;
@@ -219,7 +221,7 @@ namespace HamsterHoard
             {
                 Vector2 at = HoardView.GuestFoot(lane, HoardBattle.StartY);
                 var rect = FindOrCreateRect(root, $"Burrow {lane + 1}",
-                    new Rect(at.x - width * .5f, -at.y - height * .5f, width, height));
+                    new Rect(at.x + (HoardView.BoardWidth - width) * .5f, (HoardView.BoardHeight - height) * .5f - at.y, width, height));
                 if (!rect.TryGetComponent<Image>(out var image)) image = rect.gameObject.AddComponent<Image>();
                 image.sprite = sprite;
                 image.raycastTarget = false;
@@ -262,12 +264,7 @@ namespace HamsterHoard
             return rect;
         }
 
-        static void Place(RectTransform rect, Rect bounds)
-        {
-            rect.pivot = rect.anchorMin = rect.anchorMax = new Vector2(0, 1);
-            rect.anchoredPosition = new Vector2(bounds.x, -bounds.y);
-            rect.sizeDelta = bounds.size;
-        }
+        static void Place(RectTransform rect, Rect bounds) => HoardView.PlaceUiRect(rect, bounds);
 
         static void RecordOverride(Object target)
         {

@@ -58,6 +58,7 @@ namespace HamsterHoard
             game.View.Enter.onClick.Invoke();
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
             Require(game.View.Panels.DayLabel.text == "第一天", "The first day has no subtitle");
+            RequireCenteredLayout();
             if (mode == "merge")
             {
                 IEnumerator merges = RequireMergeFeedback();
@@ -80,7 +81,7 @@ namespace HamsterHoard
             RequireCookieSplash(false);
             RequireCookieSplash(true);
             Require(game.View.Cells.Length == 64 &&
-                    game.View.FieldMat.sprite.name == "Board_Green_8x8" && game.View.Castle.sprite.name == "Base_SnackCastle",
+                    game.View.FieldMat.sprite.name == "Board_Shortbread_8x8" && game.View.Castle.sprite.name == "Base_SnackCastle",
                 "Saved board and castle art");
             Require(game.View.EntryHoles.Length == HoardBoard.Cols && !game.View.Stage.Find("Foreground entry dust") &&
                     !game.View.Stage.Find("Enemy entries and active paths") && !game.View.Hud.transform.Find("Start defense"),
@@ -89,15 +90,16 @@ namespace HamsterHoard
             {
                 var hole = game.View.EntryHoles[lane];
                 var rect = hole.rectTransform;
-                Vector2 center = rect.anchoredPosition + new Vector2(rect.rect.width, -rect.rect.height) * .5f;
+                Vector2 center = game.View.BoardRoot.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
                 Require(hole.sprite && !hole.raycastTarget && hole.transform.parent.GetSiblingIndex() < game.View.TallUnits.GetSiblingIndex() &&
                         (center - HoardView.GuestFoot(lane, HoardBattle.StartY)).sqrMagnitude < .001f,
                     "Burrow is below the sprites and centered on its lane's spawn point");
-                Require(-rect.anchoredPosition.y - (HoardView.BoardY + HoardView.BoardHeight) >= 80,
+                float gap = -HoardView.BoardHeight * .5f - center.y - rect.rect.height * .5f;
+                Require(gap >= 80,
                     "The burrow row has breathing room below the board");
             }
-            Require(game.View.Art.MouseRunUp.Length == 4 && game.View.Art.Chests.Length == 4, "Atlas bindings");
-            RequireAtlasSprites();
+            Require(game.View.Art.MouseRunUp.Length == 4 && game.View.Art.Chests.Length == 4, "Separated sprite bindings");
+            RequireProjectSprites();
             Require(game.Wave.Arrivals.Length == 1 && game.Wave.Arrivals[0].Lane == 3 &&
                     game.Wave.Arrivals[0].Count == 3, "Normal first wave is loaded from PantryRaid");
             foreach (Snack kind in new[] { Snack.Seed, Snack.Cookie, Snack.Jelly, Snack.Walnut })
@@ -124,6 +126,8 @@ namespace HamsterHoard
             Restart();
             game.Restart(true);
             Require(game.Guide == 1 && game.View.TipBox.gameObject.activeSelf, "Contextual tutorial");
+            Require(((RectTransform)game.View.Skip.transform).anchoredPosition.y > 0,
+                "The tutorial skip action stays above the board");
             int moves = game.Swaps;
             Require(game.View.Swaps.text == moves.ToString() && HeartsMatchHealth(), "HUD shows moves and five full hearts");
             Drag(HoardBoard.GuideSource, HoardBoard.GuideTarget);
@@ -144,6 +148,8 @@ namespace HamsterHoard
             while (game.Guide == 2 && Time.realtimeSinceStartup < limit) yield return null;
             Require(game.Guide == 3 && game.Swaps == moves - 2 && game.Board[HoardBoard.GuideMove].Level == 1,
                 "Device moved by one cell and retained its level");
+            Require(!game.View.TipBox.gameObject.activeSelf && !game.View.TipArrow.enabled,
+                "The last tutorial step has no bottom hint");
             yield return new WaitForEndOfFrame();
             Capture(mode == "wide" ? "Docs/Playtest/preparation-1080x1920.png" : Work + ".narrow.png");
 
@@ -157,9 +163,11 @@ namespace HamsterHoard
             var firstBattle = game.Battle;
             firstBattle.Fired += _ => firstFired = true;
             limit = Time.realtimeSinceStartup + 20;
-            while (game.WaveIndex == 0 && Time.realtimeSinceStartup < limit) yield return null;
+            while ((game.WaveIndex == 0 || game.Phase == HoardPhase.Resolve) && Time.realtimeSinceStartup < limit)
+                yield return null;
             Require(firstFired && game.WaveIndex == 1 && game.Phase == HoardPhase.Prepare &&
                 game.View.Panels.DayLabel.text == "第二天", "Real fire and advance into the second day");
+            Require(!game.View.TipBox.gameObject.activeSelf, "Normal preparation has no bottom hint");
             if (mode == "narrow") yield break;
 
             planning = SpendMoves();
@@ -171,7 +179,7 @@ namespace HamsterHoard
             {
                 if (!pictured && secondBattle.Time >= 2.5f && secondBattle.Guests.Count >= 2 && MidHop(secondBattle))
                 {
-                    RequireAtlasSprites();
+                    RequireProjectSprites();
                     yield return new WaitForEndOfFrame();
                     Capture("Docs/Playtest/battle-1080x1920.png");
                     pictured = true;
@@ -184,7 +192,8 @@ namespace HamsterHoard
             Require(game.Hand != null && game.Hand.Length == 3, "Wave two enters three-choice overlay");
             game.View.Panels.PerkButtons[0].onClick.Invoke();
             limit = Time.realtimeSinceStartup + 4;
-            while (game.WaveIndex < 2 && Time.realtimeSinceStartup < limit) yield return null;
+            while ((game.WaveIndex < 2 || game.Phase == HoardPhase.Resolve) && Time.realtimeSinceStartup < limit)
+                yield return null;
             Require(game.WaveIndex == 2 && game.Phase == HoardPhase.Prepare, "Perk selection advances next wave");
 
             originalLevel = game.Level;
@@ -280,6 +289,26 @@ namespace HamsterHoard
                 "Menu restart restores the initial wave, stock and official sprites");
         }
 
+        void RequireCenteredLayout()
+        {
+            Vector2 center = Vector2.one * .5f;
+            foreach (var rect in game.View.Stage.GetComponentsInChildren<RectTransform>(true))
+                Require(rect.anchorMin != rect.anchorMax || rect.anchorMin == center,
+                    $"Fixed layout uses the center anchor: {rect.name}");
+            HoardView view = game.View;
+            Require(view.FieldMat.transform.parent == view.BoardRoot && view.Cells[0].transform.IsChildOf(view.BoardRoot) &&
+                view.Pieces[0].transform.IsChildOf(view.BoardRoot) && game.Pointer.transform.parent == view.BoardRoot &&
+                view.EntryHoles[0].transform.IsChildOf(view.BoardRoot) && view.Castle.transform.IsChildOf(view.BoardRoot) &&
+                view.EffectsRoot.parent == view.BoardRoot && view.Hud.transform.parent == view.Stage,
+                "Board art, gameplay, and input share a movable parent outside the HUD");
+            for (int i = 0; i < HoardBoard.Count; i++)
+            {
+                Cell cell = Cell.FromIndex(i);
+                Require(HoardView.CellAt(HoardView.Center(cell.Col, cell.Row)).Equals(cell),
+                    "Centered board coordinates round-trip for every cell");
+            }
+        }
+
         IEnumerator RequireEndlessTransition()
         {
             originalLevel = game.Level;
@@ -362,6 +391,12 @@ namespace HamsterHoard
 
         IEnumerator RequireMergeFeedback()
         {
+            game.View.BoardRoot.anchoredPosition += new Vector2(21, -45);
+            var firstCell = new Cell(0, 0);
+            RectTransform board = game.View.BoardRoot;
+            var marker = (RectTransform)game.View.Cells[firstCell.Index].transform;
+            Vector2 markerCenter = board.InverseTransformPoint(marker.TransformPoint(marker.rect.center));
+            Require(HoardView.CellAt(markerCenter).Equals(firstCell), "The moved cell marker still maps to its own row and column");
             var audio = game.View.GetComponent<AudioSource>();
             Require(audio && FindObjectOfType<AudioListener>(), "The game scene has a merge audio source and listener");
             for (int count = 3; count <= 5; count++)
@@ -483,14 +518,14 @@ namespace HamsterHoard
             game.Board[chest] = new Tile(Snack.SwapBox, 1);
             game.View.DrawBoard(game.Board);
 
-            float limit = Time.realtimeSinceStartup + 4;
-            while (!game.View.RevealingSnacks && Time.realtimeSinceStartup < limit) yield return null;
+            float limit = game.View.Clock + 4;
+            while (!game.View.RevealingSnacks && game.View.Clock < limit) yield return null;
             HoardUnitView early = game.View.Pieces[refill.Index], late = game.View.Pieces[chest.Index];
             Require(game.View.RevealingSnacks && !early.Body.enabled && !late.Body.enabled &&
                 game.Board[refill].Kind != Snack.Empty, "Refilled snacks and stored rewards start hidden");
 
             bool sawEmergence = false, sawStagger = false;
-            while (game.View.RevealingSnacks && Time.realtimeSinceStartup < limit)
+            while (game.View.RevealingSnacks && game.View.Clock < limit)
             {
                 Require(game.Phase == HoardPhase.Resolve && !game.CanUseBoard, "The board waits for the reveal before accepting moves");
                 sawEmergence |= early.Body.enabled && early.Body.rectTransform.localScale.y < .9f;
@@ -500,7 +535,9 @@ namespace HamsterHoard
             Require(!game.View.RevealingSnacks && sawEmergence && sawStagger && late.Body.enabled &&
                 late.Body.rectTransform.localScale == Vector3.one &&
                 (late.Body.rectTransform.anchoredPosition - late.Rest).sqrMagnitude <= 9,
-                "Snacks emerge in sequence and return to their idle poses");
+                $"Snacks return to idle. Revealing: {game.View.RevealingSnacks}, emergence: {sawEmergence}, stagger: {sawStagger}, " +
+                $"chest visible: {late.Body.enabled}, scale: {late.Body.rectTransform.localScale}, " +
+                $"chest offset: {late.Body.rectTransform.anchoredPosition - late.Rest}");
         }
 
         void RequireCookieTurn(Cell launcher)
@@ -599,13 +636,15 @@ namespace HamsterHoard
             throw new InvalidOperationException("No quiet swap found in the playtest board");
         }
 
-        void RequireAtlasSprites()
+        void RequireProjectSprites()
         {
-            Texture2D atlas = game.View.FieldMat.sprite.texture;
-            Texture2D burrow = game.View.EntryHoles[0].sprite.texture;
+            var textures = new HashSet<string> { "BoardMat", "SnackCastle", "HamsterExpressions", "EnemyMouse",
+                "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge", "MouseBurrow", "BakeryGround" };
+            Require(game.View.FieldMat.sprite.texture.name == "BoardMat" && game.View.Castle.sprite.texture.name == "SnackCastle" &&
+                game.View.Art.MouseRunUp[0].texture.name == "EnemyMouse", "Board, castle, and enemy artwork use the separated textures");
             foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))
                 Require(!image.sprite || image.sprite == HoardPanels.PanelShape || image.sprite == game.View.MergeRing ||
-                    image.sprite.texture == atlas || image.sprite.texture == burrow,
+                    textures.Contains(image.sprite.texture.name),
                     "Unexpected sprite in " + image.name);
         }
 
@@ -638,9 +677,9 @@ namespace HamsterHoard
 
         Vector2 ScreenPoint(Cell cell)
         {
-            var stage = game.View.Stage;
+            var board = game.View.BoardRoot;
             Vector2 center = HoardView.Center(cell.Col, cell.Row);
-            Vector3 p = stage.TransformPoint(center + new Vector2(stage.rect.xMin, stage.rect.yMax));
+            Vector3 p = board.TransformPoint(center);
             return RectTransformUtility.WorldToScreenPoint(null, p);
         }
 

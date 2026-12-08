@@ -70,7 +70,7 @@ namespace HamsterHoard
             enterLabel.text = "开始无尽守城";
             Action(view.Home.transform, "道具图鉴", new Rect(133, 735, 334, 42), Sage, game.ToggleCodex, 19);
             OpenCatalogue = Action(view.Hud.transform, "图鉴", new Rect(103, 45, 70, 44), Linen, game.ToggleCodex, 19);
-            DayLabel = Label(view.Hud.transform, "", new Rect(90, 107, 420, 40), 24, Ink, TextAnchor.MiddleCenter, true);
+            DayLabel = Label(view.Hud.transform, "", new Rect(90, 94, 420, 40), 24, Ink, TextAnchor.MiddleCenter, true);
 
             overlay = Place(view.Stage, "Game panels", new Rect(0, 0, Width, Height));
             // The dimmer extends past the safe-area canvas, while the panels stay within it.
@@ -331,12 +331,7 @@ namespace HamsterHoard
             return rect;
         }
 
-        static void Layout(RectTransform rect, Rect bounds)
-        {
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
-            rect.anchoredPosition = new Vector2(bounds.x, -bounds.y);
-            rect.sizeDelta = bounds.size;
-        }
+        static void Layout(RectTransform rect, Rect bounds) => PlaceUiRect(rect, bounds);
 
         static Sprite MakePanelShape()
         {

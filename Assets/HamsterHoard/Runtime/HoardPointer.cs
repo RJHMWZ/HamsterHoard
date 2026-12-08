@@ -6,13 +6,10 @@ namespace HamsterHoard
     public class HoardPointer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {
         public HoardGame Game;
-        RectTransform area;
         int? owner;
         Vector2 origin;
         Cell source;
         const float DragDistance = .24f;
-
-        void Awake() => area = (RectTransform)transform;
 
         public void ResetGesture() => owner = null;
 
@@ -20,7 +17,7 @@ namespace HamsterHoard
         {
             if (owner.HasValue || !Game.CanTapBoard || input.button != PointerEventData.InputButton.Left) return;
             if (!Local(input, out origin)) return;
-            source = At(origin);
+            source = HoardView.CellAt(origin);
             if (!source.Valid || (!Game.CanUseBoard && !Game.Board[source].IsCookieLauncher)) return;
             owner = input.pointerId;
         }
@@ -31,7 +28,7 @@ namespace HamsterHoard
             owner = null;
             if (!Game.CanTapBoard || Canceled(input.pointerId) || !Local(input, out Vector2 local)) return;
             Cell target = Destination(local);
-            Cell released = At(local);
+            Cell released = HoardView.CellAt(local);
             if (!released.Valid || !target.Valid) return;
             if (!source.Equals(target)) Game.Swap(source, target);
             else if (source.Equals(released)) Game.TapCell(source);
@@ -49,9 +46,7 @@ namespace HamsterHoard
         }
 
         bool Local(PointerEventData input, out Vector2 local) =>
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(area, input.position, input.pressEventCamera, out local);
-
-        Cell At(Vector2 local) => HoardView.CellAt(local + area.anchoredPosition);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(Game.View.BoardRoot, input.position, input.pressEventCamera, out local);
 
         Cell Destination(Vector2 local)
         {

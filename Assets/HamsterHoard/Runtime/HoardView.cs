@@ -9,11 +9,10 @@ namespace HamsterHoard
     public sealed class HoardView : MonoBehaviour
     {
         public const float Width = 600, Height = 1120;
-        public const float BattlefieldOffsetY = 56;
-        public const float BoardX = 24, BoardY = 303 + BattlefieldOffsetY, BoardWidth = 552;
+        public const float BoardWidth = 552;
         const float BoardScale = BoardWidth / 1080;
         public const float BoardHeight = 1045 * BoardScale;
-        // Pixel positions inside Board_Green_8x8, measured from the top left.
+        // Pixel positions inside the board artwork, measured from the top left.
         static readonly float[] ColumnEdges = { 9, 142, 274, 407, 539.5f, 672, 805, 937, 1071 };
         static readonly float[] RowEdges = { 14, 148, 280, 409, 539, 669, 797, 923, 1036 };
         static readonly float[] ColumnCenters = { 75.5f, 208, 340.5f, 473, 606, 738.5f, 871, 1003.5f };
@@ -34,7 +33,7 @@ namespace HamsterHoard
             Hex(0xAE7752), Hex(0xE4A44B) };
 
         public HoardVisuals Art;
-        public RectTransform Safe, Stage, GroundUnits, TallUnits, ShotsRoot, EffectsRoot;
+        public RectTransform Safe, Stage, BoardRoot, GroundUnits, TallUnits, ShotsRoot, EffectsRoot;
         public HoardCellMarker[] Cells;
         public HoardUnitView[] Pieces, Guests;
         public Image Hamster, FieldMat;
@@ -93,6 +92,16 @@ namespace HamsterHoard
         }
 
         public static Color Hex(int value) => new Color32((byte)(value >> 16), (byte)(value >> 8), (byte)value, 255);
+
+        // Layout bounds are measured from the parent's top left, while the RectTransform uses the parent's center.
+        public static void PlaceUiRect(RectTransform rect, Rect bounds)
+        {
+            var parent = (RectTransform)rect.parent;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            rect.sizeDelta = bounds.size;
+            rect.anchoredPosition = new Vector2(bounds.center.x - parent.rect.width * .5f,
+                parent.rect.height * .5f - bounds.center.y);
+        }
 
         public void Wire(HoardGame controller)
         {
@@ -241,13 +250,10 @@ namespace HamsterHoard
         {
             rewardLayer = new GameObject("Chest rewards", typeof(RectTransform)).GetComponent<RectTransform>();
             rewardLayer.SetParent(Stage, false);
-            rewardLayer.anchorMin = rewardLayer.anchorMax = rewardLayer.pivot = new Vector2(0, 1);
+            rewardLayer.anchorMin = rewardLayer.anchorMax = rewardLayer.pivot = Vector2.one * .5f;
             rewardLayer.anchoredPosition = rewardLayer.sizeDelta = Vector2.zero;
 
             RectTransform digits = Swaps.rectTransform;
-            Vector3 center = digits.TransformPoint(digits.rect.center);
-            digits.pivot = Vector2.one * .5f;
-            digits.position = center;
             swapsRestScale = digits.localScale;
             swapsRestFontSize = Swaps.fontSize;
         }
@@ -272,9 +278,10 @@ namespace HamsterHoard
                     if (!reward.Icon) reward.Icon = TakeRewardIcon();
                     float t = Mathf.Clamp01((Clock - reward.LaunchAt) / RewardFlightTime);
                     float travel = t * t * (2 - t);
-                    Vector2 arc = new Vector2(-Mathf.Clamp((reward.From.x + 100) * .13f, 32, 74), 38);
+                    Vector2 from = rewardLayer.InverseTransformPoint(BoardRoot.TransformPoint(reward.From));
+                    Vector2 arc = new Vector2(-Mathf.Clamp((from.x + 100) * .13f, 32, 74), 38);
                     RectTransform icon = reward.Icon.rectTransform;
-                    icon.anchoredPosition = Vector2.LerpUnclamped(reward.From, finish, travel) + 4 * travel * (1 - travel) * arc;
+                    icon.anchoredPosition = Vector2.LerpUnclamped(from, finish, travel) + 4 * travel * (1 - travel) * arc;
                     float size = Mathf.Lerp(22 + reward.Moves, 12, travel);
                     icon.sizeDelta = Vector2.one * size;
                     icon.localEulerAngles = Vector3.forward * Mathf.Lerp(-24, 110, travel);
@@ -295,7 +302,7 @@ namespace HamsterHoard
             }
             var image = new GameObject("Reward cookie", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             image.rectTransform.SetParent(rewardLayer, false);
-            image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0, 1);
+            image.rectTransform.anchorMin = image.rectTransform.anchorMax = Vector2.one * .5f;
             image.sprite = Art.Cookie.Snack;
             image.preserveAspect = true;
             image.raycastTarget = false;
@@ -324,7 +331,7 @@ namespace HamsterHoard
             if (!piece.Body.enabled) return;
             float pop = Mathf.Clamp01(age / SnackPop);
             float dive = Mathf.Clamp01((age - SnackPop) / SnackDive);
-            float turn = piece.Foot.anchoredPosition.x < Width * .5f ? -1 : 1;
+            float turn = piece.Foot.anchoredPosition.x < 0 ? -1 : 1;
             float bounce = Mathf.Sin(pop * Mathf.PI * .5f);
             Vector2 scale = new Vector2(1 + .08f * bounce, 1 - .06f * bounce) *
                 Mathf.Lerp(1, .05f, Mathf.SmoothStep(0, 1, dive));
@@ -370,45 +377,27 @@ namespace HamsterHoard
 
         void ShowTip(HoardGame state)
         {
-            string text = null;
-            Vector2 position = new Vector2(64, -988);
-            TipArrow.enabled = false;
-            if (state.CanInteract && state.Guide > 0)
-            {
-                if (state.Guide == 3)
-                {
-                    position = new Vector2(164, -(BoardY + BoardHeight + 12));
-                    text = "用完步数后，敌人就会入侵";
-                }
-                else
-                {
-                    Cell source = state.Guide == 1 ? HoardBoard.GuideSource : HoardBoard.GuideTarget;
-                    Vector2 at = Center(source.Col, source.Row);
-                    position = new Vector2(at.x + 34, at.y - 25);
-                    TipArrow.enabled = true;
-                    TipArrow.rectTransform.anchoredPosition = at + new Vector2(0, 36);
-                    text = state.Guide == 1 ? "把瓜子向上拖，造连发器" : "把连发器向右拖一格";
-                }
-            }
-            else if (state.CanInteract)
-            {
-                position = new Vector2(164, -(BoardY + BoardHeight + 12));
-                text = "亮洞会出怪，点曲奇可转向";
-            }
-            TipBox.gameObject.SetActive(text != null);
-            if (text == null) return;
-            TipBox.anchoredPosition = position;
-            TipLabel.text = text;
+            bool visible = state.CanInteract && (state.Guide == 1 || state.Guide == 2);
+            TipArrow.enabled = visible;
+            TipBox.gameObject.SetActive(visible);
+            if (!visible) return;
+
+            bool firstStep = state.Guide == 1;
+            Cell source = firstStep ? HoardBoard.GuideSource : HoardBoard.GuideTarget;
+            Vector2 at = Center(source.Col, source.Row);
+            TipArrow.rectTransform.anchoredPosition = at + new Vector2(0, 36);
+            TipLabel.text = firstStep ? "把瓜子向上拖，造连发器" : "把连发器向右拖一格";
             TipBox.sizeDelta = new Vector2(Mathf.Min(272, TipLabel.preferredWidth + 28), 39);
+            TipBox.anchoredPosition = at + new Vector2(34 + TipBox.sizeDelta.x * .5f, -25 - TipBox.sizeDelta.y * .5f);
         }
 
         public static Rect CellRect(Cell cell) => Rect.MinMaxRect(
-            BoardX + ColumnEdges[cell.Col] * BoardScale, BoardY + RowEdges[cell.Row] * BoardScale,
-            BoardX + ColumnEdges[cell.Col + 1] * BoardScale, BoardY + RowEdges[cell.Row + 1] * BoardScale);
+            ColumnEdges[cell.Col] * BoardScale, RowEdges[cell.Row] * BoardScale,
+            ColumnEdges[cell.Col + 1] * BoardScale, RowEdges[cell.Row + 1] * BoardScale);
 
         public static Cell CellAt(Vector2 point) => new Cell(
-            FindCell((-point.y - BoardY) / BoardScale, RowEdges),
-            FindCell((point.x - BoardX) / BoardScale, ColumnEdges));
+            FindCell((BoardHeight * .5f - point.y) / BoardScale, RowEdges),
+            FindCell((point.x + BoardWidth * .5f) / BoardScale, ColumnEdges));
 
         static int FindCell(float point, float[] edges)
         {
@@ -419,8 +408,8 @@ namespace HamsterHoard
         }
 
         public static Vector2 Center(float col, float row) => new Vector2(
-            BoardX + InterpolateCenter(col, ColumnCenters) * BoardScale,
-            -BoardY - InterpolateCenter(row, RowCenters) * BoardScale);
+            InterpolateCenter(col, ColumnCenters) * BoardScale - BoardWidth * .5f,
+            BoardHeight * .5f - InterpolateCenter(row, RowCenters) * BoardScale);
 
         static float InterpolateCenter(float index, float[] centers)
         {
@@ -539,7 +528,7 @@ namespace HamsterHoard
                 if (!label.gameObject.activeSelf) return label;
             var text = new GameObject("Merge feedback", typeof(RectTransform), typeof(Text), typeof(Outline)).GetComponent<Text>();
             text.rectTransform.SetParent(EffectsRoot, false);
-            text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0, 1);
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax = Vector2.one * .5f;
             text.rectTransform.sizeDelta = new Vector2(150, 33);
             text.font = Swaps.font;
             text.fontStyle = FontStyle.Bold;
@@ -668,7 +657,7 @@ namespace HamsterHoard
             {
                 var shadow = new GameObject("Jump shadow", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
                 shadow.rectTransform.SetParent(GroundUnits, false);
-                shadow.rectTransform.anchorMin = shadow.rectTransform.anchorMax = new Vector2(0, 1);
+                shadow.rectTransform.anchorMin = shadow.rectTransform.anchorMax = Vector2.one * .5f;
                 shadow.sprite = EntryHoles[0].sprite;
                 shadow.raycastTarget = false;
                 view.JumpShadow = shadow;
@@ -677,7 +666,7 @@ namespace HamsterHoard
             image.gameObject.SetActive(true);
             image.rectTransform.anchoredPosition = view.Foot.anchoredPosition;
             image.rectTransform.sizeDelta = new Vector2(size * Mathf.Lerp(.55f, .38f, height), 6);
-            image.color = new Color(.12f, .17f, .07f, Mathf.Lerp(.34f, .19f, height) * Mathf.Clamp01(height * 6));
+            image.color = new Color(.22f, .12f, .07f, Mathf.Lerp(.34f, .19f, height) * Mathf.Clamp01(height * 6));
         }
 
         void SortUnits()
