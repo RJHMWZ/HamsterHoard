@@ -9,31 +9,20 @@ namespace HamsterHoard
     {
         static readonly Color Ink = Hex(0x283D32), Muted = Hex(0x59695D), Forest = Hex(0x284A3B);
         static readonly Color Paper = Hex(0xFFF8E9), Linen = Hex(0xF4E8D4), Border = Hex(0xDBC8AA);
-        static readonly Color Sage = Hex(0xDFEADB), Peach = Hex(0xF9DFC0), Rose = Hex(0xF4D8E4);
-        static readonly string[] PerkNames = { "再囤一口", "巨型瓜子", "曲奇碎一地", "超黏果冻", "双层核桃壳",
-            "私房零食", "备用步数", "额外弹药", "临时加固" };
-        static readonly string[] PerkNotes =
-        {
-            "每天备战多 1 步", "瓜子伤害 +25%", "曲奇溅射半径 +0.5 格",
-            "果冻减速 +15 个百分点", "核桃路障耐久 +50%", $"恢复城堡 {HoardGame.RestoreHealth} 点血量",
-            "次日备战多 2 步", "次日瓜子和曲奇伤害 +20%", "次日核桃路障耐久 +50%"
-        };
-        static readonly Snack[] PerkIcons = { Snack.SwapBox, Snack.Seed, Snack.Cookie, Snack.Jelly, Snack.Walnut,
-            Snack.Cookie, Snack.SwapBox, Snack.Seed, Snack.Walnut };
-
+        static readonly Color Sage = Hex(0xDFEADB), Peach = Hex(0xF9DFC0);
         readonly Font font;
         readonly HoardVisuals art;
-        readonly RectTransform overlay, menu, perks;
+        readonly RectTransform overlay, menu;
+        readonly HoardPerkCards perkCards;
         readonly Image menuIcon;
         readonly Text menuTitle, menuStatus, restartText;
-        readonly Text[] perkTitles = new Text[3], perkNotes = new Text[3];
-        readonly Image[] perkIcons = new Image[3];
         readonly Button pauseCatalogue, returnHome;
         internal Button ReturnHomeButton => returnHome;
 
         internal HoardCatalogue Catalogue { get; }
         internal readonly Button Continue, Restart, OpenCatalogue;
-        internal readonly Button[] PerkButtons = new Button[3];
+        internal Button[] PerkButtons => perkCards.Buttons;
+        internal bool PerkChoicePlaying => perkCards.PlayingChoice;
         internal readonly Text DayLabel;
         int displayedDay;
         internal static Sprite PanelShape { get; private set; }
@@ -66,23 +55,7 @@ namespace HamsterHoard
             restartText = Label(Restart.transform, "重新开始", new Rect(0, 0, 193, 58), 21, Ink, TextAnchor.MiddleCenter, true);
             returnHome = Action(menu, "主菜单", new Rect(239, 332, 193, 58), Linen, game.ReturnHome);
 
-            perks = Panel(overlay, "Perk choices", 500, 490);
-            RectTransform perkHeader = Surface(perks, "Perk header", new Rect(12, 12, 476, 117), Forest).rectTransform;
-            Label(perkHeader, "选择强化", new Rect(26, 17, 390, 48), 35, Paper, bold: true);
-            Label(perkHeader, "部分强化仅次日生效", new Rect(27, 67, 360, 29), 19, Sage);
-            for (int i = 0; i < PerkButtons.Length; i++)
-            {
-                int choice = i;
-                var row = CreateButton(perks, $"Perk {i + 1}", new Rect(23, 147 + i * 106, 454, 92),
-                    i == 0 ? Peach : Sage, () => game.Choose(choice));
-                PerkButtons[i] = row;
-                Surface(row.transform, "Icon plate", new Rect(12, 13, 66, 66), Paper);
-                perkIcons[i] = Art(row.transform, new Rect(20, 20, 50, 52));
-                perkTitles[i] = Label(row.transform, "", new Rect(93, 13, 295, 31), 25, Ink, bold: true);
-                perkNotes[i] = Label(row.transform, "", new Rect(93, 49, 295, 26), 19, Muted);
-                Label(row.transform, "→", new Rect(395, 10, 43, 72), 26, Forest, TextAnchor.MiddleCenter);
-            }
-
+            perkCards = new HoardPerkCards(overlay, view, game);
             Catalogue = new HoardCatalogue(overlay, view, game);
             overlay.gameObject.SetActive(false);
         }
@@ -97,9 +70,9 @@ namespace HamsterHoard
             }
             bool showMenu = !state.CodexOpen && (state.Paused || state.Phase == HoardPhase.Lost);
             bool showPerks = !state.CodexOpen && !state.Paused && state.Phase == HoardPhase.Perk;
-            overlay.gameObject.SetActive(showMenu || showPerks || state.CodexOpen);
+            bool showingChoice = state.Phase == HoardPhase.Results && PerkChoicePlaying;
+            overlay.gameObject.SetActive(showMenu || showPerks || showingChoice || state.CodexOpen);
             menu.gameObject.SetActive(showMenu);
-            perks.gameObject.SetActive(showPerks);
             if (showMenu)
             {
                 menuIcon.sprite = state.Paused ? art.HamsterIdle : art.HamsterWorried;
@@ -115,18 +88,19 @@ namespace HamsterHoard
                 Layout(pauseCatalogue.GetComponent<RectTransform>(), state.Paused ? new Rect(34, 332, 126, 58) : new Rect(34, 332, 193, 58));
                 Layout(returnHome.GetComponent<RectTransform>(), state.Paused ? new Rect(306, 332, 126, 58) : new Rect(239, 332, 193, 58));
             }
-            if (showPerks)
-            {
-                for (int i = 0; i < PerkButtons.Length; i++)
-                {
-                    int p = (int)state.Hand[i];
-                    perkTitles[i].text = PerkNames[p];
-                    perkNotes[i].text = PerkNotes[p];
-                    perkIcons[i].sprite = art.Tile(new Tile(PerkIcons[p]));
-                }
-            }
+            if (!showingChoice) perkCards.Draw(showPerks ? state.Hand : null);
             Catalogue.SetOpen(state.CodexOpen);
         }
+
+        internal float PlayPerkChoice(int index, float clock) => perkCards.PlayChoice(index, clock);
+
+        internal void Tick(float delta, float clock)
+        {
+            perkCards.Tick(delta, clock);
+            Catalogue.Tick(delta);
+        }
+
+        internal void Dispose() => perkCards.Dispose();
 
         internal static string FormatDay(int day)
         {

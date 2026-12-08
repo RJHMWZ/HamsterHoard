@@ -41,7 +41,6 @@ namespace HamsterHoard
         readonly HoardCatalogueIndex index;
         readonly CanvasGroup bookInk, illustration;
         readonly Image featured, medallion;
-        readonly Sprite medallionSprite;
         readonly Text name, note, tierHeading;
         readonly Text[] headings = new Text[4];
         readonly Entry[] entries = new Entry[Tabs.Length];
@@ -98,8 +97,7 @@ namespace HamsterHoard
 
             var artBox = Rect(book, "Illustrated specimen", new Rect(53, 228, 171, 171));
             illustration = artBox.gameObject.AddComponent<CanvasGroup>();
-            medallionSprite = PrintMedallion();
-            medallion = Art(artBox, "Printed medallion", new Rect(0, 0, 171, 171), medallionSprite);
+            medallion = Art(artBox, "Printed medallion", new Rect(0, 0, 171, 171), style.Medallion);
             featured = Art(artBox, "Featured device", new Rect(23, 23, 125, 125), null);
             name = style.Text(book, "", new Rect(245, 240, 258, 58), 33, Cocoa, TextAnchor.MiddleLeft, true);
             note = style.Text(book, "", new Rect(246, 306, 251, 67), 22, Faded, TextAnchor.UpperLeft);
@@ -299,40 +297,6 @@ namespace HamsterHoard
             }
         }
 
-        // Baked outline and dotted ink on the illustration plate.
-        static Sprite PrintMedallion()
-        {
-            const int size = 128;
-            const float dotStep = Mathf.PI * 2f / 40;
-            var pixels = new Color32[size * size];
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                var point = new Vector2(x + .5f - size * .5f, y + .5f - size * .5f);
-                float radius = point.magnitude, angle = Mathf.Atan2(point.y, point.x);
-                float edge = 59 + 1.5f * Mathf.Cos(16 * angle);
-                float dotAngle = Mathf.Round(angle / dotStep) * dotStep;
-                var dot = new Vector2(Mathf.Cos(dotAngle), Mathf.Sin(dotAngle)) * 53.5f;
-                float stroke = Mathf.Max(Mathf.Clamp01(radius - edge + 2), Mathf.Clamp01(1.5f - (point - dot).magnitude));
-                byte ink = (byte)Mathf.RoundToInt(Mathf.Lerp(255, 140, stroke));
-                byte opacity = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(edge - radius + .5f) *
-                    Mathf.Lerp(.43f, .9f, Mathf.Max(stroke, Mathf.Clamp01((radius - 47) * .65f))));
-                pixels[y * size + x] = new Color32(ink, ink, ink, opacity);
-            }
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            { name = "Catalogue print", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f);
-            sprite.hideFlags = HideFlags.DontSave;
-            return sprite;
-        }
-
-        internal void Dispose()
-        {
-            Object.Destroy(medallionSprite.texture);
-            Object.Destroy(medallionSprite);
-        }
     }
 
     internal sealed class HoardCatalogueIndex : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler

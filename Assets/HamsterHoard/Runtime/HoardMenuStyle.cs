@@ -57,6 +57,9 @@ namespace HamsterHoard
         readonly Font font;
         readonly HoardAudio audio;
         readonly Sprite biscuit;
+        Sprite medallion;
+
+        internal Sprite Medallion => medallion ? medallion : (medallion = MakeMedallion());
 
         internal HoardMenuStyle(Font font, HoardAudio audio)
         {
@@ -189,10 +192,43 @@ namespace HamsterHoard
             return sprite;
         }
 
+        static Sprite MakeMedallion()
+        {
+            const int size = 128;
+            const float dotStep = Mathf.PI * 2f / 40;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var point = new Vector2(x + .5f - size * .5f, y + .5f - size * .5f);
+                float radius = point.magnitude, angle = Mathf.Atan2(point.y, point.x);
+                float edge = 59 + 1.5f * Mathf.Cos(16 * angle);
+                float dotAngle = Mathf.Round(angle / dotStep) * dotStep;
+                var dot = new Vector2(Mathf.Cos(dotAngle), Mathf.Sin(dotAngle)) * 53.5f;
+                float stroke = Mathf.Max(Mathf.Clamp01(radius - edge + 2), Mathf.Clamp01(1.5f - (point - dot).magnitude));
+                byte ink = (byte)Mathf.RoundToInt(Mathf.Lerp(255, 140, stroke));
+                byte opacity = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(edge - radius + .5f) *
+                    Mathf.Lerp(.43f, .9f, Mathf.Max(stroke, Mathf.Clamp01((radius - 47) * .65f))));
+                pixels[y * size + x] = new Color32(ink, ink, ink, opacity);
+            }
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            { name = "Illustration medallion", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f);
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
+        }
+
         public void Dispose()
         {
             Object.Destroy(biscuit.texture);
             Object.Destroy(biscuit);
+            if (medallion)
+            {
+                Object.Destroy(medallion.texture);
+                Object.Destroy(medallion);
+            }
         }
     }
 }

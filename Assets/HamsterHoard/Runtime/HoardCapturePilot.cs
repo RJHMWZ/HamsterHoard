@@ -67,6 +67,12 @@ namespace HamsterHoard
                 while (flow.MoveNext()) yield return flow.Current;
                 yield break;
             }
+            if (mode == "perks" || mode == "perks-narrow")
+            {
+                using var cards = RequirePerkCards(mode == "perks-narrow");
+                while (cards.MoveNext()) yield return cards.Current;
+                yield break;
+            }
             game.EnterField();
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
             Require(game.View.Panels.DayLabel.text == "第一天", "The first day has no subtitle");
@@ -320,6 +326,79 @@ namespace HamsterHoard
                     "Centered board coordinates round-trip for every cell");
             }
         }
+
+        IEnumerator<object> RequirePerkCards(bool narrow)
+        {
+            string prefix = "HamsterHoard.Playtest.Cards." + Guid.NewGuid().ToString("N") + ".";
+            var originalSaves = game.Saves;
+            bool originalBackground = Application.runInBackground;
+            Application.runInBackground = true;
+            game.Saves = new HoardSaveStore(prefix);
+            try
+            {
+                Require(game.StartSlot(0), "Create a temporary save for the three-choice overlay");
+                game.ReturnHome();
+                var save = game.Saves.Read(0);
+                Require(save != null, "The temporary save is readable");
+                save.Phase = HoardPhase.Perk;
+                save.WaveIndex = 1;
+                save.Swaps = 0;
+                save.Guide = 0;
+                save.Hand = new[] { Perk.JellySlow, Perk.ReserveSwaps, Perk.WalnutHealth };
+                game.Saves.Write(0, save);
+                Require(game.ResumeSlot(0), "Resume a pending three-choice hand through the normal game flow");
+
+                var cards = game.View.Panels.PerkButtons;
+                Require(cards.Length == 3 && !cards[0].IsInteractable(), "The hand cannot be clicked while it is being dealt");
+                yield return new WaitForSecondsRealtime(.18f);
+                Require(CardMotion(cards[0]).alpha > CardMotion(cards[1]).alpha &&
+                    CardMotion(cards[1]).alpha > CardMotion(cards[2]).alpha, "Cards enter from left to right");
+                yield return new WaitForSecondsRealtime(.43f);
+                yield return new WaitForEndOfFrame();
+                float lastX = float.NegativeInfinity;
+                float cardY = cards[0].transform.position.y;
+                for (int i = 0; i < cards.Length; i++)
+                {
+                    var card = cards[i];
+                    Require(card.IsInteractable() && card.transform.position.x > lastX &&
+                        Mathf.Approximately(card.transform.position.y, cardY), "The three dealt cards align on a single row");
+                    lastX = card.transform.position.x;
+                    var labels = card.GetComponentsInChildren<UnityEngine.UI.Text>();
+                    Require(labels.Length == 4 && Array.TrueForAll(labels, label => label.cachedTextGenerator.characterCountVisible > 0 &&
+                        label.preferredWidth <= label.rectTransform.rect.width), "Every line fits inside the card");
+                }
+                RequireProjectSprites();
+                Capture(narrow ? "Temp/HoardPerkCards-narrow.png" : "Temp/HoardPerkCards.png");
+                Click(cards[1]);
+                game.Choose(0);
+                game.TogglePause();
+                Require(game.Hand == null && game.Perks.WaveBonus == Perk.ReserveSwaps && !game.Perks.Has(Perk.JellySlow) &&
+                    !game.Paused && game.Phase == HoardPhase.Results && cards[1].gameObject.activeInHierarchy &&
+                    Array.TrueForAll(cards, card => !card.IsInteractable()), "The selected card is committed once and locks the deck");
+                float sampleAt = game.View.Clock + .36f;
+                while (game.View.Clock < sampleAt) yield return null;
+                yield return new WaitForEndOfFrame();
+                Material surface = cards[1].targetGraphic.material;
+                Require(surface.shader.name == "HamsterHoard/UI/Card Dissolve" &&
+                    surface.GetFloat("_Cut") > 0 && surface.GetFloat("_Cut") < 1 && CardMotion(cards[0]).alpha == 0,
+                    "The selected artwork and type dissolve after the other cards leave");
+                if (!narrow) Capture("Temp/HoardPerkCards-dissolve.png");
+                float wait = Time.realtimeSinceStartup + 5;
+                while (game.Phase != HoardPhase.Prepare && Time.realtimeSinceStartup < wait) yield return null;
+                Require(game.Phase == HoardPhase.Prepare && game.WaveIndex == 2 && game.Swaps == game.Level.BaseSwaps + 2 &&
+                    !cards[1].gameObject.activeInHierarchy, "The chosen reinforcement takes effect after the card dissolves");
+            }
+            finally
+            {
+                if (game.Phase != HoardPhase.Home) game.ReturnHome();
+                game.Saves = originalSaves;
+                PlayerPrefs.DeleteKey(prefix + "0");
+                PlayerPrefs.Save();
+                Application.runInBackground = originalBackground;
+            }
+        }
+
+        static CanvasGroup CardMotion(UnityEngine.UI.Button card) => card.transform.parent.GetComponent<CanvasGroup>();
 
         IEnumerator RequireEndlessTransition()
         {
@@ -896,7 +975,7 @@ namespace HamsterHoard
         {
             var textures = new HashSet<string> { "BoardMat", "SnackCastle", "HamsterExpressions", "EnemyMouse",
                 "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge", "MouseBurrow",
-                "BakeryGround", "Wafer stamp", "Catalogue print" };
+                "BakeryGround", "Wafer stamp", "Illustration medallion" };
             Require(game.View.FieldMat.sprite.texture.name == "BoardMat" && game.View.Castle.sprite.texture.name == "SnackCastle" &&
                 game.View.Art.MouseRunUp[0].texture.name == "EnemyMouse", "Board, castle, and enemy artwork use the separated textures");
             foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))

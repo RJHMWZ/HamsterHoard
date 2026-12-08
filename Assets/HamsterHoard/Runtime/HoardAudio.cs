@@ -59,7 +59,9 @@ namespace HamsterHoard
 
         internal void Pulse()
         {
+#if UNITY_ANDROID || UNITY_IOS
             if (Vibration && HasVibration) Handheld.Vibrate();
+#endif
         }
 
         internal void PlayTap()

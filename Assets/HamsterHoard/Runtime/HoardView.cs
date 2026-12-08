@@ -133,12 +133,12 @@ namespace HamsterHoard
         {
             FitSafeArea();
             MainMenu?.Tick(Time.unscaledDeltaTime);
-            Panels?.Catalogue.Tick(Time.unscaledDeltaTime);
+            Panels?.Tick(Time.unscaledDeltaTime, Clock);
         }
 
         void OnDestroy()
         {
-            Panels?.Catalogue.Dispose();
+            Panels?.Dispose();
             MenuStyle?.Dispose();
             if (!MergeRing) return;
             Destroy(MergeRing.texture);

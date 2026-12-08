@@ -437,14 +437,22 @@ namespace HamsterHoard
         public void Choose(int index)
         {
             if (Paused || CodexOpen || Phase != HoardPhase.Perk || Hand == null || index < 0 || index >= Hand.Length) return;
+            float until = View.Panels.PlayPerkChoice(index, View.Clock);
             Perk perk = Hand[index];
             Hand = null;
             if (perk == Perk.Restore) CastleHealth = Mathf.Min(CastleMaxHealth, CastleHealth + RestoreHealth);
             else if (perk >= Perk.ReserveSwaps) Perks.WaveBonus = perk;
             else Perks.Add(perk);
             Phase = HoardPhase.Results;
-            sequence = NextWave();
+            sequence = FinishPerkChoice(until);
             Refresh();
+        }
+
+        IEnumerator FinishPerkChoice(float until)
+        {
+            while (View.Clock < until) yield return null;
+            IEnumerator next = NextWave();
+            while (next.MoveNext()) yield return null;
         }
 
         IEnumerator NextWave()
@@ -471,7 +479,7 @@ namespace HamsterHoard
         public void TogglePause()
         {
             if (CodexOpen) { ToggleCodex(); return; }
-            if (Board == null || Phase == HoardPhase.Home || Phase == HoardPhase.Lost) return;
+            if (Board == null || Phase == HoardPhase.Home || Phase == HoardPhase.Lost || View.Panels.PerkChoicePlaying) return;
             Paused = !Paused;
             Pointer.ResetGesture();
             Refresh(false);
@@ -480,7 +488,7 @@ namespace HamsterHoard
 
         public void ToggleCodex()
         {
-            if (Board == null) return;
+            if (Board == null || View.Panels.PerkChoicePlaying) return;
             CodexOpen = !CodexOpen;
             Pointer.ResetGesture();
             Refresh(false);
