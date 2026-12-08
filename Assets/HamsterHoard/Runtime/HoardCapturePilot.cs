@@ -624,16 +624,27 @@ namespace HamsterHoard
             yield return new WaitForSecondsRealtime(.2f);
             Click(catalogue.Tab(0));
             yield return new WaitForSecondsRealtime(.2f);
-            var book = catalogue.Tab(0).transform.parent;
+            var book = catalogue.Close.transform.parent;
             VerifyCatalogueText(book, "瓜子连发器", "间隔", "等级 3");
+            Require(!catalogue.Previous.interactable && catalogue.Next.interactable, "Catalogue arrows stop at the first entry");
+            Click(catalogue.Next);
+            Require(IsBookmarked(catalogue.Tab(1)), "Next arrow selects the next device");
+            SwipeCatalogue(catalogue.Tab(1), -78, 0);
+            Require(IsBookmarked(catalogue.Tab(2)), "Dragging left switches to the next device");
+            SwipeCatalogue(catalogue.Tab(2), 78, 0);
+            Require(IsBookmarked(catalogue.Tab(1)), "Dragging right switches to the previous device");
+            SwipeCatalogue(catalogue.Tab(1), 10, 63);
+            Require(IsBookmarked(catalogue.Tab(1)), "A vertical gesture keeps the selected device");
+            Click(catalogue.Previous);
+            Require(IsBookmarked(catalogue.Tab(0)), "Previous arrow returns to the first device");
+            RequireOverflowCatalogue(catalogue.Tab(0));
             RequireProjectSprites();
             yield return new WaitForEndOfFrame();
             Capture(narrow ? "Temp/HoardCodex-narrow.png" : "Temp/HoardCodex-seed.png");
             for (int i = 1; i < 4; i++)
             {
                 Click(catalogue.Tab(i));
-                Require(catalogue.Tab(i).transform.Find("Index ink").GetComponent<UnityEngine.UI.Image>().enabled,
-                    "The selected item is visibly bookmarked");
+                Require(IsBookmarked(catalogue.Tab(i)), "The selected item is visibly bookmarked");
             }
             Click(catalogue.Tab(1));
             yield return new WaitForSecondsRealtime(.2f);
@@ -641,6 +652,7 @@ namespace HamsterHoard
             yield return new WaitForEndOfFrame();
             if (!narrow) Capture("Temp/HoardCodex-cookie.png");
             Click(catalogue.Tab(4));
+            Require(catalogue.Previous.interactable && !catalogue.Next.interactable, "Catalogue arrows stop at the last entry");
             yield return new WaitForSecondsRealtime(.2f);
             VerifyCatalogueText(book, "步数宝箱", "三合一", "典藏箱");
             yield return new WaitForEndOfFrame();
@@ -656,6 +668,51 @@ namespace HamsterHoard
             Require(game.CodexOpen && !game.CanInteract, "Catalogue pauses board input");
             Click(catalogue.Close);
             Require(!game.CodexOpen && game.CanInteract, "Closing the catalogue restores board input");
+        }
+
+        static bool IsBookmarked(UnityEngine.UI.Button tab) =>
+            tab.transform.Find("Index ink").GetComponent<UnityEngine.UI.Image>().enabled;
+
+        static void SwipeCatalogue(UnityEngine.UI.Button tab, float x, float y)
+        {
+            Canvas.ForceUpdateCanvases();
+            var rect = (RectTransform)tab.transform;
+            var start = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+            var finish = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center + new Vector2(x, y)));
+            var data = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left, pointerId = -1, pressPosition = start, position = start
+            };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(data, hits);
+            Require(hits.Count > 0, "The index receives pointer events");
+            var target = ExecuteEvents.GetEventHandler<IDragHandler>(hits[0].gameObject);
+            Require(target && target.GetComponent<HoardCatalogueIndex>(), "Dragging on a tab is routed to the index");
+            data.position = finish;
+            ExecuteEvents.Execute(target, data, ExecuteEvents.beginDragHandler);
+            ExecuteEvents.Execute(target, data, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(target, data, ExecuteEvents.endDragHandler);
+        }
+
+        static void RequireOverflowCatalogue(UnityEngine.UI.Button firstTab)
+        {
+            var strip = (RectTransform)firstTab.transform.parent;
+            var index = strip.parent.GetComponent<HoardCatalogueIndex>();
+            float width = strip.rect.width;
+            float spacing = ((RectTransform)strip.GetChild(1)).anchoredPosition.x -
+                ((RectTransform)strip.GetChild(0)).anchoredPosition.x;
+            try
+            {
+                strip.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width + 3 * spacing);
+                index.Reveal(7, immediately: true);
+                Require(Mathf.Approximately(-strip.anchoredPosition.x, strip.rect.width - ((RectTransform)strip.parent).rect.width),
+                    "The index scrolls additional entries into view and stops at the content edge");
+            }
+            finally
+            {
+                strip.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+                index.Reveal(0, immediately: true);
+            }
         }
 
         static void VerifyCatalogueText(Transform book, params string[] expected)

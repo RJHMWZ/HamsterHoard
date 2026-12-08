@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static HamsterHoard.HoardMenuStyle;
 using static HamsterHoard.HoardView;
@@ -7,7 +8,7 @@ namespace HamsterHoard
 {
     internal sealed class HoardCatalogue
     {
-        const float BookWidth = 544, BookHeight = 650;
+        const float BookWidth = 544, BookHeight = 650, TabWidth = 74, TabSpacing = 82, TabHeight = 99;
         static readonly Color Cocoa = Hex(0x59341E), BurntSugar = Hex(0x854927), Crust = Hex(0xC78848);
         static readonly Color Sheet = Hex(0xFFF2D4), Gilding = Hex(0xEACB94), Rule = Hex(0xD9AF77);
         static readonly Color Faded = Hex(0x755C45);
@@ -36,11 +37,12 @@ namespace HamsterHoard
         readonly HoardGame game;
         readonly HoardVisuals art;
         readonly HoardMenuStyle style;
-        readonly RectTransform book;
+        readonly RectTransform book, strip;
+        readonly HoardCatalogueIndex index;
         readonly CanvasGroup bookInk, illustration;
         readonly Image featured, medallion;
         readonly Sprite medallionSprite;
-        readonly Text collection, name, note, tierHeading;
+        readonly Text name, note, tierHeading;
         readonly Text[] headings = new Text[4];
         readonly Entry[] entries = new Entry[Tabs.Length];
         readonly Tier[] tiers = new Tier[Tile.MaxLevel + 1];
@@ -63,6 +65,8 @@ namespace HamsterHoard
         }
 
         internal Button Close { get; }
+        internal Button Previous { get; }
+        internal Button Next { get; }
         internal Button Tab(int i) => entries[i].Button;
 
         internal HoardCatalogue(Transform parent, HoardView view, HoardGame game)
@@ -76,11 +80,20 @@ namespace HamsterHoard
             DrawBinding();
 
             style.Text(book, "道具图鉴", new Rect(51, 27, 250, 61), 38, Cocoa, TextAnchor.MiddleLeft, true);
-            collection = style.Text(book, "", new Rect(304, 36, 148, 50), 21, Faded, TextAnchor.MiddleRight);
             Close = style.Button(book, "关闭图鉴", new Rect(470, 33, 46, 46), Honey, game.ToggleCodex);
             style.Text(Close.transform, "×", new Rect(0, 0, 46, 42), 30, Cocoa, bold: true);
 
             style.Surface(book, "Index crease", new Rect(48, 200, 463, 2), Rule);
+            var viewport = Rect(book, "Index viewport", new Rect(77, 105, 408, TabHeight));
+            viewport.gameObject.AddComponent<RectMask2D>();
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
+            float stripWidth = TabSpacing * (entries.Length - 1) + TabWidth;
+            strip = Rect(viewport, "Index strip", new Rect(0, 0, stripWidth, TabHeight));
+            strip.anchorMin = strip.anchorMax = strip.pivot = new Vector2(0, .5f);
+            index = viewport.gameObject.AddComponent<HoardCatalogueIndex>();
+            index.Configure(strip, TabSpacing, TabWidth, Step);
+            Previous = BuildArrow(-1, 38, "上一个道具");
+            Next = BuildArrow(1, 486, "下一个道具");
             for (int i = 0; i < entries.Length; i++) BuildEntry(i);
 
             var artBox = Rect(book, "Illustrated specimen", new Rect(53, 228, 171, 171));
@@ -121,12 +134,24 @@ namespace HamsterHoard
 
         void BuildEntry(int index)
         {
-            var button = style.Button(book, Tabs[index], new Rect(49 + index * 93, 105, 88, 99), Washes[index],
+            var button = style.Button(strip, Tabs[index], new Rect(index * TabSpacing, 0, TabWidth, TabHeight), Washes[index],
                 () => Select(index), flat: true);
-            var icon = Art(button.transform, "Indexed device", new Rect(16, 7, 56, 56), null);
-            var label = style.Text(button.transform, Tabs[index], new Rect(0, 62, 88, 26), 21, Faded, bold: true);
-            var mark = style.Surface(button.transform, "Index ink", new Rect(8, 92, 72, 5), Forest);
+            var icon = Art(button.transform, "Indexed device", new Rect(9, 7, 56, 56), null);
+            var label = style.Text(button.transform, Tabs[index], new Rect(0, 62, TabWidth, 26), 21, Faded, bold: true);
+            var mark = style.Surface(button.transform, "Index ink", new Rect(7, 92, TabWidth - 14, 5), Forest);
             entries[index] = new Entry { Button = button, Icon = icon, Name = label, Bookmark = mark };
+        }
+
+        Button BuildArrow(int direction, float x, string label)
+        {
+            var button = style.Button(book, label, new Rect(x, 116, 37, 66), Gilding, () => Step(direction), flat: true);
+            var chevron = Rect(button.transform, "Ink chevron", new Rect(7, 19, 23, 24));
+            chevron.localEulerAngles = new Vector3(0, 0, direction < 0 ? 180 : 0);
+            var upper = style.Surface(chevron, "Upper stroke", new Rect(5, 6, 14, 5), Cocoa);
+            var lower = style.Surface(chevron, "Lower stroke", new Rect(5, 13, 14, 5), Cocoa);
+            upper.rectTransform.localEulerAngles = new Vector3(0, 0, -45);
+            lower.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
+            return button;
         }
 
         void BuildTier(int index)
@@ -163,25 +188,29 @@ namespace HamsterHoard
             opening = 0;
             bookInk.alpha = .2f;
             book.localScale = Vector3.one * .97f;
+            index.Reveal(selection, immediately: true);
             DrawPage();
         }
+
+        void Step(int count) => Select(Mathf.Clamp(selection + count, 0, entries.Length - 1));
 
         void Select(int index)
         {
             if (selection == index) return;
             selection = index;
             illustrationTime = 0;
+            this.index.Reveal(index);
             DrawPage();
         }
 
         void DrawPage()
         {
-            int collected = 0;
+            Previous.interactable = selection > 0;
+            Next.interactable = selection + 1 < entries.Length;
             for (int i = 0; i < entries.Length; i++)
             {
                 var kind = (Snack)(i + 1);
                 int level = game.UnlockedLevel(kind);
-                if (level > 0) collected++;
                 bool selected = i == selection;
                 var entry = entries[i];
                 entry.Button.targetGraphic.color = selected ? Washes[i] : Sheet;
@@ -191,7 +220,6 @@ namespace HamsterHoard
                 entry.Bookmark.enabled = selected;
             }
 
-            collection.text = $"收录 {collected} / {entries.Length}";
             var selectedKind = (Snack)(selection + 1);
             int highest = game.UnlockedLevel(selectedKind);
             bool chest = selectedKind == Snack.SwapBox;
@@ -255,6 +283,7 @@ namespace HamsterHoard
         internal void Tick(float delta)
         {
             if (!book.gameObject.activeInHierarchy) return;
+            index.Tick(delta);
             if (opening < 1)
             {
                 opening = Mathf.MoveTowards(opening, 1, delta * 7);
@@ -303,6 +332,83 @@ namespace HamsterHoard
         {
             Object.Destroy(medallionSprite.texture);
             Object.Destroy(medallionSprite);
+        }
+    }
+
+    internal sealed class HoardCatalogueIndex : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        const float SwipeThreshold = 29;
+        RectTransform viewport, strip;
+        System.Action<int> step;
+        float spacing, tabWidth, target, pressOffset;
+        int? pointer;
+
+        float MaxOffset => Mathf.Max(0, strip.rect.width - viewport.rect.width);
+        float Offset
+        {
+            get => -strip.anchoredPosition.x;
+            set => strip.anchoredPosition = new Vector2(-value, 0);
+        }
+
+        internal void Configure(RectTransform content, float spacing, float tabWidth, System.Action<int> step)
+        {
+            viewport = (RectTransform)transform;
+            strip = content;
+            this.spacing = spacing;
+            this.tabWidth = tabWidth;
+            this.step = step;
+        }
+
+        internal void Reveal(int selection, bool immediately = false)
+        {
+            target = Mathf.Clamp(selection * spacing + (tabWidth - viewport.rect.width) * .5f, 0, MaxOffset);
+            if (immediately)
+            {
+                pointer = null;
+                Offset = target;
+            }
+        }
+
+        internal void Tick(float delta)
+        {
+            if (pointer.HasValue || Offset == target) return;
+            float next = Mathf.Lerp(Offset, target, 1 - Mathf.Exp(-22 * delta));
+            Offset = Mathf.Abs(next - target) < .2f ? target : next;
+        }
+
+        public void OnBeginDrag(PointerEventData data)
+        {
+            if (pointer.HasValue || data.button != PointerEventData.InputButton.Left) return;
+            Vector2 distance = Travel(data);
+            if (Mathf.Abs(distance.x) <= Mathf.Abs(distance.y)) return;
+            pointer = data.pointerId;
+            pressOffset = Offset;
+            OnDrag(data);
+        }
+
+        public void OnDrag(PointerEventData data)
+        {
+            if (pointer != data.pointerId) return;
+            float position = pressOffset - Travel(data).x;
+            float bounded = Mathf.Clamp(position, 0, MaxOffset);
+            Offset = bounded + Mathf.Clamp((position - bounded) * .12f, -12, 12);
+        }
+
+        public void OnEndDrag(PointerEventData data)
+        {
+            if (pointer != data.pointerId) return;
+            pointer = null;
+            float distance = -Travel(data).x;
+            if (Mathf.Abs(distance) < SwipeThreshold) return;
+            int count = Mathf.Max(1, Mathf.RoundToInt(Mathf.Abs(distance) / spacing));
+            step(distance < 0 ? -count : count);
+        }
+
+        Vector2 Travel(PointerEventData data)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(viewport, data.pressPosition, data.pressEventCamera, out var start);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(viewport, data.position, data.pressEventCamera, out var end);
+            return end - start;
         }
     }
 }
