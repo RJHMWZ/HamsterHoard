@@ -44,7 +44,10 @@ MonoBehaviour:
   HamsterSurprised: {fileID: -1769558393, guid: 21c331de8a4130741adb31413cf063b1, type: 3}
   HamsterHappy: {fileID: -1204644658, guid: 21c331de8a4130741adb31413cf063b1, type: 3}
   HamsterBigHappy: {fileID: 1687080945, guid: 21c331de8a4130741adb31413cf063b1, type: 3}
-  FieldMat: {fileID: 967064843, guid: 9957450d209fbec478c9b16954a771ef, type: 3}
+  FieldMat: {fileID: 21300000, guid: f154bfd95986477a92cc8c43c52e6bd3, type: 3}
+  EntryTabClosed: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
+  EntryTabOpen: {fileID: 1748625083, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
+  GiftBoxLid: {fileID: 21300000, guid: 70ad956748ee4b9db3b334f63d9d0c35, type: 3}
   Castle: {fileID: 1121021398, guid: 05a6f3817ac1d7f4aa6ace42cf88a2d7, type: 3}
   Chests:
   - {fileID: 1434199172, guid: 94f58d38d8fbb0e49bc4d180dae5730d, type: 3}

@@ -30,8 +30,10 @@ namespace HamsterHoard
         public int Swaps { get; private set; }
         public int Guide { get; private set; }
         public Perk[] Hand { get; private set; }
-        internal bool CanUseBoard => Phase == HoardPhase.Prepare && !Paused && !CodexOpen;
-        internal bool CanTapBoard => CanUseBoard || (Phase == HoardPhase.Battle && !Paused && !CodexOpen);
+        bool CanEnterField => Phase == HoardPhase.Home && !View.OpeningGiftBox;
+        bool BoardControlsAvailable => !Paused && !CodexOpen && !View.OpeningGiftBox;
+        internal bool CanUseBoard => Phase == HoardPhase.Prepare && BoardControlsAvailable;
+        internal bool CanTapBoard => (Phase == HoardPhase.Prepare || Phase == HoardPhase.Battle) && BoardControlsAvailable;
         public bool CanInteract => CanUseBoard && Swaps > 0;
         public Wave Wave { get; private set; }
         System.Random cardRandom;
@@ -54,27 +56,36 @@ namespace HamsterHoard
             View.Wire(this);
             Restart(PlayerPrefs.GetInt(GuideKey) == 0);
             Phase = HoardPhase.Home;
+            View.PlayGiftBoxOpening();
             Refresh();
         }
 
         public void EnterField()
         {
-            if (Phase != HoardPhase.Home) return;
+            if (!CanEnterField) return;
+            View.PlayGiftBoxOpening();
             Phase = HoardPhase.Prepare;
             Refresh();
         }
 
         void Update()
         {
+            float elapsed = Time.unscaledDeltaTime;
+            float delta = Mathf.Min(elapsed, .065f);
+            if (View.OpeningGiftBox)
+            {
+                View.TickGiftBoxOpening(delta);
+                if (!View.OpeningGiftBox) Refresh(false);
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (Phase == HoardPhase.Home && !CodexOpen) View.MainMenu.Back();
                 else TogglePause();
             }
-            float elapsed = Time.unscaledDeltaTime;
             if (Phase != HoardPhase.Home && Phase != HoardPhase.Lost && !Paused && !CodexOpen)
                 playSeconds += elapsed;
-            Advance(Mathf.Min(elapsed, .065f));
+            Advance(delta);
             if (activeSlot >= 0 && playSeconds >= nextAutosave && !Paused && !CodexOpen) SaveRun();
         }
 
@@ -119,15 +130,16 @@ namespace HamsterHoard
 
         internal bool StartSlot(int slot)
         {
-            if (Phase != HoardPhase.Home || !HoardSaveStore.ValidSlot(slot) || Saves.Exists(slot)) return false;
+            if (!CanEnterField || !HoardSaveStore.ValidSlot(slot) || Saves.Exists(slot)) return false;
             activeSlot = slot;
+            View.PlayGiftBoxOpening();
             Restart(PlayerPrefs.GetInt(GuideKey) == 0);
             return true;
         }
 
         internal bool ResumeSlot(int slot)
         {
-            if (Phase != HoardPhase.Home) return false;
+            if (!CanEnterField) return false;
             HoardRunSave save = Saves.Read(slot);
             if (save == null) return false;
 
@@ -160,6 +172,7 @@ namespace HamsterHoard
                 View.HideStoredSnacks();
             }
             else if (Phase == HoardPhase.Perk || Phase == HoardPhase.Lost) View.HideStoredSnacks();
+            View.PlayGiftBoxOpening();
             Refresh();
             if (Battle != null) View.DrawBattle(Battle);
             SaveRun();
@@ -169,6 +182,7 @@ namespace HamsterHoard
         internal void ReturnHome()
         {
             if (Phase == HoardPhase.Home) return;
+            View.FinishGiftBoxOpening();
             // Complete the current transition before saving. No battle time advances while returning home.
             while (sequence != null && (Phase == HoardPhase.Resolve || Phase == HoardPhase.Results))
             {
@@ -436,7 +450,7 @@ namespace HamsterHoard
 
         public void Choose(int index)
         {
-            if (Paused || CodexOpen || Phase != HoardPhase.Perk || Hand == null || index < 0 || index >= Hand.Length) return;
+            if (!BoardControlsAvailable || Phase != HoardPhase.Perk || Hand == null || index < 0 || index >= Hand.Length) return;
             float until = View.Panels.PlayPerkChoice(index, View.Clock);
             Perk perk = Hand[index];
             Hand = null;
@@ -478,6 +492,7 @@ namespace HamsterHoard
 
         public void TogglePause()
         {
+            if (View.OpeningGiftBox) return;
             if (CodexOpen) { ToggleCodex(); return; }
             if (Board == null || Phase == HoardPhase.Home || Phase == HoardPhase.Lost || View.Panels.PerkChoicePlaying) return;
             Paused = !Paused;
@@ -488,7 +503,7 @@ namespace HamsterHoard
 
         public void ToggleCodex()
         {
-            if (Board == null || View.Panels.PerkChoicePlaying) return;
+            if (Board == null || View.OpeningGiftBox || View.Panels.PerkChoicePlaying) return;
             CodexOpen = !CodexOpen;
             Pointer.ResetGesture();
             Refresh(false);

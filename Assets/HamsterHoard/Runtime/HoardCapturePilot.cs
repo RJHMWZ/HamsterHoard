@@ -55,6 +55,10 @@ namespace HamsterHoard
             int height = mode == "narrow" || mode == "endless" || mode.EndsWith("-narrow", StringComparison.Ordinal) ? 2362 : 1920;
             Require(Screen.width == 1080 && Screen.height == height, "Game View preset");
             Require(game.Phase == HoardPhase.Home && game.View.Home.activeSelf, "Normal scene entrance");
+            Require(!game.View.MainMenu.StartButton.IsInteractable(), "The home menu is locked during the startup opening");
+            var startup = WaitForGiftBoxOpening();
+            while (startup.MoveNext()) yield return startup.Current;
+            Require(game.View.MainMenu.StartButton.IsInteractable(), "The startup opening enables the home menu");
             if (mode == "menu" || mode == "menu-narrow")
             {
                 using var flow = RequireMainMenu(mode == "menu-narrow");
@@ -74,6 +78,8 @@ namespace HamsterHoard
                 yield break;
             }
             game.EnterField();
+            var opening = WaitForGiftBoxOpening();
+            while (opening.MoveNext()) yield return opening.Current;
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
             Require(game.View.Panels.DayLabel.text == "第一天", "The first day has no subtitle");
             RequireCenteredLayout();
@@ -99,22 +105,23 @@ namespace HamsterHoard
             RequireCookieSplash(false);
             RequireCookieSplash(true);
             Require(game.View.Cells.Length == 64 &&
-                    game.View.FieldMat.sprite.name == "Board_Shortbread_8x8" && game.View.Castle.sprite.name == "Base_SnackCastle",
+                    game.View.FieldMat.sprite.name == "GiftBoxTrayCell" && game.View.Castle.sprite.name == "Base_SnackCastle",
                 "Saved board and castle art");
-            Require(game.View.EntryHoles.Length == HoardBoard.Cols && !game.View.Stage.Find("Foreground entry dust") &&
+            Require(game.View.EntryTabs.Length == HoardBoard.Cols && !game.View.Stage.Find("Foreground entry dust") &&
                     !game.View.Stage.Find("Enemy entries and active paths") && !game.View.Hud.transform.Find("Start defense"),
-                "Eight burrows replace the former entry art and controls");
-            for (int lane = 0; lane < game.View.EntryHoles.Length; lane++)
+                "Eight paper tabs mark the gift box entry lanes");
+            for (int lane = 0; lane < game.View.EntryTabs.Length; lane++)
             {
-                var hole = game.View.EntryHoles[lane];
-                var rect = hole.rectTransform;
+                var tab = game.View.EntryTabs[lane];
+                var rect = tab.rectTransform;
                 Vector2 center = game.View.BoardRoot.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
-                Require(hole.sprite && !hole.raycastTarget && hole.transform.parent.GetSiblingIndex() < game.View.TallUnits.GetSiblingIndex() &&
+                Require(tab.sprite == game.View.Art.EntryTabClosed && !tab.raycastTarget &&
+                        tab.transform.parent.GetSiblingIndex() < game.View.TallUnits.GetSiblingIndex() &&
                         (center - HoardView.GuestFoot(lane, HoardBattle.StartY)).sqrMagnitude < .001f,
-                    "Burrow is below the sprites and centered on its lane's spawn point");
+                    "Paper tab is below the sprites and centered on its lane's spawn point");
                 float gap = -HoardView.BoardHeight * .5f - center.y - rect.rect.height * .5f;
                 Require(gap >= 80,
-                    "The burrow row has breathing room below the board");
+                    "The entry row has breathing room below the board");
             }
             Require(game.View.Art.MouseRunUp.Length == 4 && game.View.Art.Chests.Length == 4, "Separated sprite bindings");
             RequireProjectSprites();
@@ -316,7 +323,7 @@ namespace HamsterHoard
             HoardView view = game.View;
             Require(view.FieldMat.transform.parent == view.BoardRoot && view.Cells[0].transform.IsChildOf(view.BoardRoot) &&
                 view.Pieces[0].transform.IsChildOf(view.BoardRoot) && game.Pointer.transform.parent == view.BoardRoot &&
-                view.EntryHoles[0].transform.IsChildOf(view.BoardRoot) && view.Castle.transform.IsChildOf(view.BoardRoot) &&
+                view.EntryTabs[0].transform.IsChildOf(view.BoardRoot) && view.Castle.transform.IsChildOf(view.BoardRoot) &&
                 view.EffectsRoot.parent == view.BoardRoot && view.Hud.transform.parent == view.Stage,
                 "Board art, gameplay, and input share a movable parent outside the HUD");
             for (int i = 0; i < HoardBoard.Count; i++)
@@ -347,6 +354,8 @@ namespace HamsterHoard
                 save.Hand = new[] { Perk.JellySlow, Perk.ReserveSwaps, Perk.WalnutHealth };
                 game.Saves.Write(0, save);
                 Require(game.ResumeSlot(0), "Resume a pending three-choice hand through the normal game flow");
+                var opening = WaitForGiftBoxOpening();
+                while (opening.MoveNext()) yield return opening.Current;
 
                 var cards = game.View.Panels.PerkButtons;
                 Require(cards.Length == 3 && !cards[0].IsInteractable(), "The hand cannot be clicked while it is being dealt");
@@ -467,7 +476,7 @@ namespace HamsterHoard
                 game.Wave.Arrivals.Length > 0 && game.View.Panels.DayLabel.text == "第九天",
                 "Continue into generated wave with saved record and selected bonus");
             foreach (var arrival in game.Wave.Arrivals)
-                Require(game.View.EntryHoles[arrival.Lane].color == Color.white, "Generated attack lanes are previewed");
+                Require(game.View.EntryTabs[arrival.Lane].color == Color.white, "Generated attack lanes are previewed");
 
             IEnumerator spend = SpendMoves();
             while (spend.MoveNext()) yield return spend.Current;
@@ -739,7 +748,8 @@ namespace HamsterHoard
             Click(catalogue.Close);
             Require(!game.CodexOpen && game.Phase == HoardPhase.Home, "Closing the catalogue returns home");
             game.EnterField();
-            yield return null;
+            var opening = WaitForGiftBoxOpening();
+            while (opening.MoveNext()) yield return opening.Current;
             yield return new WaitForEndOfFrame();
             Capture("Temp/HoardCodex-field-entry.png");
             Click(game.View.Panels.OpenCatalogue);
@@ -825,6 +835,8 @@ namespace HamsterHoard
                 Click(menu.SlotButton(0));
                 Require(game.Phase == HoardPhase.Prepare && game.Saves.Read(0)?.WaveIndex == 0 && !game.Saves.Exists(1),
                     "New game starts in the chosen slot only");
+                var opening = WaitForGiftBoxOpening();
+                while (opening.MoveNext()) yield return opening.Current;
                 game.SkipGuide();
                 yield return null;
                 Canvas.ForceUpdateCanvases();
@@ -860,6 +872,9 @@ namespace HamsterHoard
                         game.Board[launcher].FacesLeft && game.Battle.Guests.Count == saved.Battle.Guests.Length &&
                         game.Battle.Guests[0].Y == saved.Battle.Guests[0].Y && game.CastleHealth == saved.CastleHealth,
                     "Continue restores the active battle, enemies, wall health, and launcher direction");
+                var resumeOpening = WaitForGiftBoxOpening();
+                while (resumeOpening.MoveNext()) yield return resumeOpening.Current;
+                Require(game.Battle.Time == saved.Battle.Time, "Battle time stays frozen until the saved game opens");
                 game.ReturnHome();
                 yield return null;
                 Click(menu.SettingsButton);
@@ -899,6 +914,17 @@ namespace HamsterHoard
                 audio.SetEffects(effects);
                 PlayerPrefs.Save();
             }
+        }
+
+        IEnumerator WaitForGiftBoxOpening()
+        {
+            bool home = game.Phase == HoardPhase.Home;
+            Require(game.View.OpeningGiftBox && !game.CanInteract && !game.View.Hud.activeSelf,
+                "The lid covers the scene and blocks gameplay during opening");
+            float deadline = Time.realtimeSinceStartup + 6f;
+            while (game.View.OpeningGiftBox && Time.realtimeSinceStartup < deadline) yield return null;
+            Require(!game.View.OpeningGiftBox && game.View.Hud.activeSelf == !home && game.View.Home.activeSelf == home,
+                "Opening reveals the correct destination");
         }
 
         static void Slide(UnityEngine.UI.Slider slider, float value)
@@ -973,13 +999,14 @@ namespace HamsterHoard
 
         void RequireProjectSprites()
         {
-            var textures = new HashSet<string> { "BoardMat", "SnackCastle", "HamsterExpressions", "EnemyMouse",
-                "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge", "MouseBurrow",
-                "BakeryGround", "Wafer stamp", "Illustration medallion" };
-            Require(game.View.FieldMat.sprite.texture.name == "BoardMat" && game.View.Castle.sprite.texture.name == "SnackCastle" &&
+            var textures = new HashSet<string> { "GiftBoxTrayCell", "SnackCastle", "HamsterExpressions", "EnemyMouse",
+                "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge", "GiftBoxTabs",
+                "GiftBoxBackdrop", "Wafer stamp", "Illustration medallion" };
+            Require(game.View.FieldMat.sprite.texture.name == "GiftBoxTrayCell" && game.View.Castle.sprite.texture.name == "SnackCastle" &&
                 game.View.Art.MouseRunUp[0].texture.name == "EnemyMouse", "Board, castle, and enemy artwork use the separated textures");
             foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))
                 Require(!image.sprite || image.sprite == HoardPanels.PanelShape || image.sprite == game.View.MergeRing ||
+                    image.sprite == game.View.JumpShadow ||
                     textures.Contains(image.sprite.texture.name),
                     "Unexpected sprite in " + image.name);
         }

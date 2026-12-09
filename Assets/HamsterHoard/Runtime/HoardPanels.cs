@@ -35,7 +35,9 @@ namespace HamsterHoard
 
             Round(view.Pause.image, Linen);
             OpenCatalogue = Action(view.Hud.transform, "图鉴", new Rect(103, 45, 70, 44), Linen, game.ToggleCodex, 19);
-            DayLabel = Label(view.Hud.transform, "", new Rect(90, 94, 420, 40), 24, Ink, TextAnchor.MiddleCenter, true);
+            DayLabel = Label(view.Hud.transform, "", new Rect(90, 94, 420, 40), 24, Paper, TextAnchor.MiddleCenter, true);
+            var dayOutline = DayLabel.gameObject.AddComponent<Outline>();
+            dayOutline.effectColor = Hex(0x67152A);
 
             overlay = Place(view.Stage, "Game panels", new Rect(0, 0, Width, Height));
             // The dimmer extends past the safe-area canvas, while the panels stay within it.

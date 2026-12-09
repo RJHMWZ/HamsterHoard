@@ -982,7 +982,7 @@ GameObject:
   - component: {fileID: 49956603}
   - component: {fileID: 49956602}
   m_Layer: 0
-  m_Name: Shortbread 8 by 8 board
+  m_Name: Gift box 8 by 8 tray
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1016,7 +1016,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 49956600}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Script: {fileID: 11500000, guid: 0a1b0ec820e24b66b2dcd0aced01b751, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
@@ -1027,7 +1027,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 967064843, guid: 9957450d209fbec478c9b16954a771ef, type: 3}
+  m_Sprite: {fileID: 21300000, guid: f154bfd95986477a92cc8c43c52e6bd3, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1867,7 +1867,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 631.8831, y: 182.303}
+  m_SizeDelta: {x: 520, y: 125.666664}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &83336971
 MonoBehaviour:
@@ -4892,7 +4892,7 @@ GameObject:
   - component: {fileID: 202411267}
   - component: {fileID: 202411266}
   m_Layer: 0
-  m_Name: Burrow 7
+  m_Name: Paper tab 7
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4915,7 +4915,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 169.17781, y: -366.31332}
-  m_SizeDelta: {x: 68, y: 26.164194}
+  m_SizeDelta: {x: 64, y: 31}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &202411266
 MonoBehaviour:
@@ -4937,7 +4937,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80bba7e1ee8426348ab0fe43fa6ce804, type: 3}
+  m_Sprite: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5481,7 +5481,7 @@ GameObject:
   - component: {fileID: 236080498}
   - component: {fileID: 236080497}
   m_Layer: 0
-  m_Name: Burrow 2
+  m_Name: Paper tab 2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -5504,7 +5504,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -169.68889, y: -366.31332}
-  m_SizeDelta: {x: 68, y: 26.164194}
+  m_SizeDelta: {x: 64, y: 31}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &236080497
 MonoBehaviour:
@@ -5526,7 +5526,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80bba7e1ee8426348ab0fe43fa6ce804, type: 3}
+  m_Sprite: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -11258,7 +11258,7 @@ GameObject:
   - component: {fileID: 566987585}
   - component: {fileID: 566987584}
   m_Layer: 0
-  m_Name: Burrow 1
+  m_Name: Paper tab 1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11281,7 +11281,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -237.4111, y: -366.31332}
-  m_SizeDelta: {x: 68, y: 26.164194}
+  m_SizeDelta: {x: 64, y: 31}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &566987584
 MonoBehaviour:
@@ -11303,7 +11303,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80bba7e1ee8426348ab0fe43fa6ce804, type: 3}
+  m_Sprite: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -12073,7 +12073,7 @@ GameObject:
   - component: {fileID: 621343830}
   - component: {fileID: 621343829}
   m_Layer: 0
-  m_Name: Burrow 4
+  m_Name: Paper tab 4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -12096,7 +12096,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -34.24443, y: -366.31332}
-  m_SizeDelta: {x: 68, y: 26.164194}
+  m_SizeDelta: {x: 64, y: 31}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &621343829
 MonoBehaviour:
@@ -12118,7 +12118,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80bba7e1ee8426348ab0fe43fa6ce804, type: 3}
+  m_Sprite: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -12148,7 +12148,7 @@ GameObject:
   - component: {fileID: 624870344}
   - component: {fileID: 624870343}
   m_Layer: 0
-  m_Name: Burrow 8
+  m_Name: Paper tab 8
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -12171,7 +12171,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 236.90002, y: -366.31332}
-  m_SizeDelta: {x: 68, y: 26.164194}
+  m_SizeDelta: {x: 64, y: 31}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &624870343
 MonoBehaviour:
@@ -12193,7 +12193,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80bba7e1ee8426348ab0fe43fa6ce804, type: 3}
+  m_Sprite: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -13736,7 +13736,7 @@ GameObject:
   - component: {fileID: 762840450}
   - component: {fileID: 762840449}
   m_Layer: 0
-  m_Name: Burrow 3
+  m_Name: Paper tab 3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -13759,7 +13759,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -101.96666, y: -366.31332}
-  m_SizeDelta: {x: 68, y: 26.164194}
+  m_SizeDelta: {x: 64, y: 31}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &762840449
 MonoBehaviour:
@@ -13781,7 +13781,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80bba7e1ee8426348ab0fe43fa6ce804, type: 3}
+  m_Sprite: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -18599,7 +18599,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1124288825}
   m_Layer: 0
-  m_Name: Mouse burrows
+  m_Name: Gift box entry tabs
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -19732,7 +19732,7 @@ GameObject:
   - component: {fileID: 1168956606}
   - component: {fileID: 1168956605}
   m_Layer: 0
-  m_Name: Burrow 6
+  m_Name: Paper tab 6
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -19755,7 +19755,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 101.455574, y: -366.31332}
-  m_SizeDelta: {x: 68, y: 26.164194}
+  m_SizeDelta: {x: 64, y: 31}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1168956605
 MonoBehaviour:
@@ -19777,7 +19777,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80bba7e1ee8426348ab0fe43fa6ce804, type: 3}
+  m_Sprite: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -28828,8 +28828,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 335.05557}
-  m_SizeDelta: {x: 631.8831, y: 182.303}
+  m_AnchoredPosition: {x: 0, y: 319}
+  m_SizeDelta: {x: 520, y: 125.666664}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1672903427
 GameObject:
@@ -34268,7 +34268,8 @@ MonoBehaviour:
   - {fileID: 924974660}
   Hamster: {fileID: 2026307588}
   FieldMat: {fileID: 49956602}
-  EntryHoles:
+  Backdrop: {fileID: 2133175613}
+  EntryTabs:
   - {fileID: 566987584}
   - {fileID: 236080497}
   - {fileID: 762840449}
@@ -35882,7 +35883,7 @@ GameObject:
   - component: {fileID: 1996169637}
   - component: {fileID: 1996169636}
   m_Layer: 0
-  m_Name: Burrow 5
+  m_Name: Paper tab 5
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -35905,7 +35906,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 33.733353, y: -366.31332}
-  m_SizeDelta: {x: 68, y: 26.164194}
+  m_SizeDelta: {x: 64, y: 31}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1996169636
 MonoBehaviour:
@@ -35927,7 +35928,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80bba7e1ee8426348ab0fe43fa6ce804, type: 3}
+  m_Sprite: {fileID: 1520845709, guid: 9e644bcb9b1f4fd995b61a6e19107464, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -37087,8 +37088,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 60.2}
-  m_SizeDelta: {x: 100, y: 101}
+  m_AnchoredPosition: {x: 0, y: 49}
+  m_SizeDelta: {x: 76, y: 82}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2026307588
 MonoBehaviour:
@@ -39100,7 +39101,7 @@ GameObject:
   - component: {fileID: 2133175614}
   - component: {fileID: 2133175613}
   m_Layer: 0
-  m_Name: Bakery ground
+  m_Name: Gift box background
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -39134,7 +39135,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 2133175610}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Script: {fileID: 11500000, guid: ecbcf8bf73714e1e81af64d9c3798849, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
@@ -39145,7 +39146,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 9e4118ef0ad7435ca56617e65f2d9101, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c439cbcd2cd46e388f44f9688fabe6b, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -39155,6 +39156,7 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+  FrontTab: {fileID: 566987583}
 --- !u!222 &2133175614
 CanvasRenderer:
   m_ObjectHideFlags: 0

@@ -28,7 +28,9 @@ namespace HamsterHoard
         const float SurpriseDuration = .32f, HitWorryDuration = 1.05f;
         const float CheerDuration = .85f, CheerInterval = 2.4f;
         internal const float EntryHopDuration = .40f;
+        public static readonly Vector2 EntryTabSize = new Vector2(64, 31);
         static readonly Color EmptyHeartTint = new Color32(138, 172, 192, 105);
+        static readonly Color InactiveTabTint = new Color32(180, 163, 174, 255);
         static readonly Color[] SnackColors = { Color.white, Hex(0xAD7A50), Hex(0xC07746), Hex(0x83DDB4),
             Hex(0xAE7752), Hex(0xE4A44B) };
 
@@ -37,7 +39,8 @@ namespace HamsterHoard
         public HoardCellMarker[] Cells;
         public HoardUnitView[] Pieces, Guests;
         public Image Hamster, FieldMat;
-        public Image[] EntryHoles;
+        public HoardGiftBoxBackdrop Backdrop;
+        [FormerlySerializedAs("EntryHoles")] public Image[] EntryTabs;
         public Image[] Hearts;
         [FormerlySerializedAs("Jar")] public Image Castle;
         public Image[] Shots, Particles;
@@ -75,7 +78,11 @@ namespace HamsterHoard
         float? stashStartedAt, revealStartedAt;
         internal bool RevealingSnacks => revealStartedAt.HasValue;
         RectTransform rewardLayer;
+        CanvasGroup homePresentation;
+        HoardGiftBoxOpening giftBoxOpening;
+        internal bool OpeningGiftBox => giftBoxOpening && giftBoxOpening.gameObject.activeSelf;
         internal Sprite MergeRing { get; private set; }
+        internal Sprite JumpShadow { get; private set; }
 
         sealed class Effect
         {
@@ -108,6 +115,7 @@ namespace HamsterHoard
         public void Wire(HoardGame controller)
         {
             game = controller;
+            if (!Home.TryGetComponent(out homePresentation)) homePresentation = Home.AddComponent<CanvasGroup>();
             ApplyArt();
             Pause.onClick.AddListener(game.TogglePause);
             Skip.onClick.AddListener(game.SkipGuide);
@@ -115,7 +123,8 @@ namespace HamsterHoard
             SetUpChestRewards();
             Audio = new HoardAudio(gameObject, Art);
             MenuStyle = new HoardMenuStyle(Swaps.font, Audio);
-            MergeRing = MakeMergeRing();
+            MergeRing = MakeRadialSprite(ring: true);
+            JumpShadow = MakeRadialSprite(ring: false);
             MainMenu = new HoardMainMenu(this, game);
             Panels = new HoardPanels(this, game);
             Audio.StartMusic();
@@ -129,6 +138,36 @@ namespace HamsterHoard
             SetSprite(Hamster, Art.HamsterIdle);
         }
 
+        internal void PlayGiftBoxOpening()
+        {
+            if (OpeningGiftBox || !Art.GiftBoxLid) return;
+            if (!giftBoxOpening)
+            {
+                var cover = new GameObject("Gift box opening", typeof(RectTransform), typeof(HoardGiftBoxOpening));
+                cover.SetActive(false);
+                giftBoxOpening = cover.GetComponent<HoardGiftBoxOpening>();
+                RectTransform rect = giftBoxOpening.rectTransform, background = Backdrop.rectTransform;
+                rect.SetParent(background.parent, false);
+                rect.anchorMin = background.anchorMin;
+                rect.anchorMax = background.anchorMax;
+                rect.pivot = background.pivot;
+                rect.offsetMin = background.offsetMin;
+                rect.offsetMax = background.offsetMax;
+            }
+            giftBoxOpening.Begin(Backdrop, Art.GiftBoxLid);
+        }
+
+        internal void TickGiftBoxOpening(float delta)
+        {
+            giftBoxOpening.Tick(delta);
+            if (Home.activeSelf) homePresentation.alpha = giftBoxOpening.Progress;
+        }
+
+        internal void FinishGiftBoxOpening()
+        {
+            if (OpeningGiftBox) giftBoxOpening.gameObject.SetActive(false);
+        }
+
         void LateUpdate()
         {
             FitSafeArea();
@@ -140,9 +179,15 @@ namespace HamsterHoard
         {
             Panels?.Dispose();
             MenuStyle?.Dispose();
-            if (!MergeRing) return;
-            Destroy(MergeRing.texture);
-            Destroy(MergeRing);
+            DestroyGeneratedSprite(MergeRing);
+            DestroyGeneratedSprite(JumpShadow);
+        }
+
+        static void DestroyGeneratedSprite(Sprite sprite)
+        {
+            if (!sprite) return;
+            Destroy(sprite.texture);
+            Destroy(sprite);
         }
 
         void FitSafeArea()
@@ -158,6 +203,7 @@ namespace HamsterHoard
             Safe.offsetMin = Safe.offsetMax = Vector2.zero;
             float scale = Mathf.Min(size.x / Width, size.y / Height);
             Stage.localScale = Vector3.one * (Mathf.Min(safe.width / Width, safe.height / Height) / scale);
+            Backdrop.SetVerticesDirty();
         }
 
         public void ResetView()
@@ -353,28 +399,32 @@ namespace HamsterHoard
         public void DrawHud(HoardGame state)
         {
             bool home = state.Phase == HoardPhase.Home;
+            bool opening = OpeningGiftBox;
             if (Home.activeSelf != home)
             {
                 Home.SetActive(home);
                 if (!home) MainMenu.Hide();
             }
-            Hud.SetActive(!home);
+            homePresentation.alpha = home && opening ? giftBoxOpening.Progress : 1f;
+            homePresentation.interactable = homePresentation.blocksRaycasts = !opening;
+            Hud.SetActive(!home && !opening);
             BoardRoot.gameObject.SetActive(!home);
             for (int i = 0; i < Hearts.Length; i++)
                 Hearts[i].color = i < state.CastleHealth ? Color.white : EmptyHeartTint;
             DrawMoveCount(state.Swaps);
-            for (int lane = 0; lane < EntryHoles.Length; lane++)
-                EntryHoles[lane].color = Color.white;
-            if (state.Phase == HoardPhase.Prepare || state.Phase == HoardPhase.Resolve)
+            int arrivalLanes = 0;
+            foreach (Arrival arrival in state.Wave.Arrivals)
+                arrivalLanes |= 1 << arrival.Lane;
+            for (int lane = 0; lane < EntryTabs.Length; lane++)
             {
-                foreach (Image hole in EntryHoles) hole.color = new Color(1, 1, 1, .32f);
-                foreach (Arrival arrival in state.Wave.Arrivals)
-                    EntryHoles[arrival.Lane].color = Color.white;
+                Image tab = EntryTabs[lane];
+                if (state.Phase != HoardPhase.Battle) SetSprite(tab, Art.EntryTabClosed);
+                tab.color = (arrivalLanes & (1 << lane)) != 0 ? Color.white : InactiveTabTint;
             }
             Pause.interactable = state.Phase != HoardPhase.Lost;
             Skip.gameObject.SetActive(state.CanInteract && state.Guide > 0);
             ShowTip(state);
-            Panels.Draw(state);
+            if (!opening) Panels.Draw(state);
             DrawHamsterExpression(state);
         }
 
@@ -554,7 +604,7 @@ namespace HamsterHoard
             return text;
         }
 
-        static Sprite MakeMergeRing()
+        static Sprite MakeRadialSprite(bool ring)
         {
             const int size = 64;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -563,7 +613,8 @@ namespace HamsterHoard
                 for (int x = 0; x < size; x++)
                 {
                     float distance = new Vector2(x + .5f - size / 2, y + .5f - size / 2).magnitude;
-                    byte alpha = (byte)(255 * Mathf.Clamp01((3.5f - Mathf.Abs(distance - 27f)) / 2f));
+                    float opacity = ring ? (3.5f - Mathf.Abs(distance - 27f)) / 2f : 1 - distance / 30f;
+                    byte alpha = (byte)(255 * Mathf.Clamp01(opacity));
                     pixels[y * size + x] = new Color32(255, 255, 255, alpha);
                 }
             texture.SetPixels32(pixels);
@@ -574,12 +625,13 @@ namespace HamsterHoard
         public void DrawBattle(HoardBattle battle)
         {
             int used = 0;
+            int openTabs = 0;
             foreach (Guest guest in battle.Guests)
             {
-                if (!guest.Alive) continue;
-                if (used == Guests.Length) break;
-                HoardUnitView view = Guests[used++];
                 float entry = Mathf.Clamp01((battle.Time - guest.SpawnedAt) / EntryHopDuration);
+                if (entry < 1) openTabs |= 1 << guest.Lane;
+                if (!guest.Alive || used == Guests.Length) continue;
+                HoardUnitView view = Guests[used++];
                 float vault = VaultProgress(guest);
                 view.Airborne = vault > 0 && vault < 1;
                 int frame = guest.Queued || guest.VaultTime >= 0 || entry < 1
@@ -617,6 +669,8 @@ namespace HamsterHoard
                 tint.a = emerge;
                 view.Body.color = tint;
             }
+            for (int lane = 0; lane < EntryTabs.Length; lane++)
+                SetSprite(EntryTabs[lane], (openTabs & (1 << lane)) != 0 ? Art.EntryTabOpen : Art.EntryTabClosed);
             for (int i = used; i < Guests.Length; i++) HideGuest(Guests[i]);
 
             int shotIndex = 0;
@@ -671,7 +725,7 @@ namespace HamsterHoard
                 var shadow = new GameObject("Jump shadow", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
                 shadow.rectTransform.SetParent(GroundUnits, false);
                 shadow.rectTransform.anchorMin = shadow.rectTransform.anchorMax = Vector2.one * .5f;
-                shadow.sprite = EntryHoles[0].sprite;
+                shadow.sprite = JumpShadow;
                 shadow.raycastTarget = false;
                 view.JumpShadow = shadow;
             }
@@ -790,11 +844,12 @@ namespace HamsterHoard
                 {
                     Cell cell = Cell.FromIndex(i);
                     float start = SnackTransitionStart(cell);
-                    float burrowAt = RevealingSnacks ? start : start + SnackPop;
-                    if (previousClock <= burrowAt && Clock > burrowAt)
+                    float ringAt = RevealingSnacks ? start : start + SnackPop;
+                    if (previousClock <= ringAt && Clock > ringAt)
                     {
                         Vector2 at = Center(cell.Col, cell.Row) + Vector2.down * 6;
-                        Animate(EntryHoles[cell.Col].sprite, at, at, 28, SnackDive + .06f, 1, .12f, fade: true);
+                        Image ring = Animate(MergeRing, at, at, 28, SnackDive + .06f, 1, .12f, fade: true);
+                        if (ring) ring.color = Hex(0x1A7259);
                     }
                     PoseSnackTransition(piece, Clock - start);
                     continue;

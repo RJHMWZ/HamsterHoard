@@ -17,7 +17,7 @@ namespace HamsterHoard
         [FormerlySerializedAs("Hamster")] public Sprite HamsterIdle;
         [FormerlySerializedAs("HamsterHug")] public Sprite HamsterWorried;
         public Sprite HamsterCute, HamsterSleep, HamsterStrict, HamsterSurprised, HamsterHappy, HamsterBigHappy;
-        public Sprite FieldMat, Castle;
+        public Sprite FieldMat, Castle, EntryTabClosed, EntryTabOpen, GiftBoxLid;
         public Sprite[] Chests;
         public Sprite[] MouseRunUp;
         public AudioClip[] MergeSounds;

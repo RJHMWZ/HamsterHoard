@@ -15,8 +15,7 @@ namespace HamsterHoard
         const string Root = "Assets/HamsterHoard/";
         const string ScenePath = Root + "Scenes/HamsterHoard.unity";
         const string ArtPath = Root + "Art/";
-        const string BurrowPath = ArtPath + "MouseBurrow.png";
-        static readonly string[] SpriteFiles = { "BoardMat", "SnackCastle", "HamsterExpressions", "EnemyMouse",
+        static readonly string[] SpriteFiles = { "GiftBoxTrayCell", "GiftBoxTabs", "GiftBoxLid", "SnackCastle", "HamsterExpressions", "EnemyMouse",
             "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge" };
 
         [MenuItem("Tools/Hamster Hoard/Save battle mat scene")]
@@ -61,7 +60,10 @@ namespace HamsterHoard
                 .Select(level => sprites.Values.Single(sprite => sprite.name.StartsWith($"{family}_Lv{level:00}_", StringComparison.Ordinal)))
                 .ToArray();
 
-            art.FieldMat = sprites["Board_Shortbread_8x8"];
+            art.FieldMat = sprites["GiftBoxTrayCell"];
+            art.EntryTabClosed = sprites["GiftBox_Tab_Closed"];
+            art.EntryTabOpen = sprites["GiftBox_Tab_Open"];
+            art.GiftBoxLid = sprites["GiftBoxLid"];
             art.Castle = sprites["Base_SnackCastle"];
             art.HamsterIdle = sprites["Hero_Hamster_Idle"];
             art.HamsterWorried = sprites["Hero_Hamster_Worried"];
@@ -139,7 +141,7 @@ namespace HamsterHoard
         static void RefreshInterface(HoardView view, Dictionary<string, Sprite> sprites)
         {
             Transform canvas = view.transform;
-            Transform background = canvas.Find("Bakery ground");
+            Transform background = canvas.Find("Gift box background");
             if (background)
             {
                 if (background.TryGetComponent<AspectRatioFitter>(out var fitter)) Object.DestroyImmediate(fitter);
@@ -147,9 +149,9 @@ namespace HamsterHoard
                 rect.anchorMin = Vector2.zero;
                 rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
-                var image = background.GetComponent<Image>();
-                image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(ArtPath + "BakeryGround.png");
-                image.color = Color.white;
+                view.Backdrop = background.GetComponent<HoardGiftBoxBackdrop>();
+                view.Backdrop.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(ArtPath + "GiftBoxBackdrop.png");
+                view.Backdrop.color = Color.white;
             }
             Remove(view.Castle.transform.parent, "Red flag");
 
@@ -188,7 +190,7 @@ namespace HamsterHoard
 
             Remove(view.Stage, "Enemy entries and active paths");
             Remove(view.Stage, "Foreground entry dust");
-            SetupEntryHoles(view);
+            SetupEntryTabs(view);
 
             view.TipArrow = SetGlyph(view.TipBox.parent.Find("Guide to source cell"), font, "\u2193", 25, ink);
             view.TipArrow.enabled = false;
@@ -196,37 +198,26 @@ namespace HamsterHoard
             view.Overlay.transform.Find("Modal star").GetComponent<Image>().sprite = view.Art.Chests[0];
         }
 
-        static void SetupEntryHoles(HoardView view)
+        static void SetupEntryTabs(HoardView view)
         {
-            var importer = (TextureImporter)AssetImporter.GetAtPath(BurrowPath);
-            if (importer.textureType != TextureImporterType.Sprite)
-            {
-                importer.textureType = TextureImporterType.Sprite;
-                importer.spriteImportMode = SpriteImportMode.Single;
-                importer.npotScale = TextureImporterNPOTScale.None;
-                importer.mipmapEnabled = false;
-                importer.alphaIsTransparency = true;
-                importer.maxTextureSize = 512;
-                importer.SaveAndReimport();
-            }
-            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(BurrowPath);
-            RectTransform root = FindOrCreateRect(view.BoardRoot, "Mouse burrows",
+            RectTransform root = FindOrCreateRect(view.BoardRoot, "Gift box entry tabs",
                 new Rect(0, 0, HoardView.BoardWidth, HoardView.BoardHeight));
             root.SetAsLastSibling();
             root.SetSiblingIndex(view.GroundUnits.GetSiblingIndex());
-            const float width = 68;
-            float height = width * sprite.rect.height / sprite.rect.width;
-            view.EntryHoles = new Image[HoardBoard.Cols];
-            for (int lane = 0; lane < view.EntryHoles.Length; lane++)
+            Vector2 size = HoardView.EntryTabSize;
+            view.EntryTabs = new Image[HoardBoard.Cols];
+            for (int lane = 0; lane < view.EntryTabs.Length; lane++)
             {
                 Vector2 at = HoardView.GuestFoot(lane, HoardBattle.StartY);
-                var rect = FindOrCreateRect(root, $"Burrow {lane + 1}",
-                    new Rect(at.x + (HoardView.BoardWidth - width) * .5f, (HoardView.BoardHeight - height) * .5f - at.y, width, height));
+                Vector2 topLeft = new Vector2(at.x, -at.y) + (root.rect.size - size) * .5f;
+                var rect = FindOrCreateRect(root, $"Paper tab {lane + 1}", new Rect(topLeft, size));
                 if (!rect.TryGetComponent<Image>(out var image)) image = rect.gameObject.AddComponent<Image>();
-                image.sprite = sprite;
+                image.sprite = view.Art.EntryTabClosed;
                 image.raycastTarget = false;
-                view.EntryHoles[lane] = image;
+                view.EntryTabs[lane] = image;
             }
+            view.Backdrop.FrontTab = view.EntryTabs[0].rectTransform;
+            view.Backdrop.SetVerticesDirty();
         }
 
         static Text SetGlyph(Transform icon, Font font, string glyph, int size, Color color)
