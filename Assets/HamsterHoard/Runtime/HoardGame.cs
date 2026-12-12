@@ -22,6 +22,14 @@ namespace HamsterHoard
         public PerkSet Perks { get; private set; }
         public HoardBattle Battle { get; private set; }
         public HoardPhase Phase { get; private set; }
+        public bool FastBattle { get; private set; }
+        internal void ToggleSpeed()
+        {
+            if (Phase != HoardPhase.Battle || !BoardControlsAvailable) return;
+            FastBattle = !FastBattle;
+            Refresh(false);
+        }
+
         public bool Paused { get; private set; }
         public bool CodexOpen { get; private set; }
         public int WaveIndex { get; private set; }
@@ -70,11 +78,14 @@ namespace HamsterHoard
 
         void Update()
         {
+            if (Input.GetKeyDown(KeyCode.F11)) HoardMainMenu.ToggleDisplay();
             float elapsed = Time.unscaledDeltaTime;
             float delta = Mathf.Min(elapsed, .065f);
             if (View.OpeningGiftBox)
             {
-                View.TickGiftBoxOpening(delta);
+                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0))
+                    View.FinishGiftBoxOpening();
+                else View.TickGiftBoxOpening(delta);
                 if (!View.OpeningGiftBox) Refresh(false);
                 return;
             }
@@ -83,9 +94,13 @@ namespace HamsterHoard
                 if (Phase == HoardPhase.Home && !CodexOpen) View.MainMenu.Back();
                 else TogglePause();
             }
+            else if (Input.GetKeyDown(KeyCode.F)) ToggleSpeed();
             if (Phase != HoardPhase.Home && Phase != HoardPhase.Lost && !Paused && !CodexOpen)
                 playSeconds += elapsed;
+            bool accelerate = FastBattle && Phase == HoardPhase.Battle;
             Advance(delta);
+            // Keep collision and movement steps at their normal size.
+            if (accelerate && Phase == HoardPhase.Battle) Advance(delta);
             if (activeSlot >= 0 && playSeconds >= nextAutosave && !Paused && !CodexOpen) SaveRun();
         }
 
@@ -132,6 +147,7 @@ namespace HamsterHoard
         {
             if (!CanEnterField || !HoardSaveStore.ValidSlot(slot) || Saves.Exists(slot)) return false;
             activeSlot = slot;
+            FastBattle = false;
             View.PlayGiftBoxOpening();
             Restart(PlayerPrefs.GetInt(GuideKey) == 0);
             return true;
@@ -191,6 +207,7 @@ namespace HamsterHoard
             }
             SaveRun();
             activeSlot = -1;
+            FastBattle = false;
             Paused = CodexOpen = false;
             Battle = null;
             Hand = null;
@@ -297,6 +314,7 @@ namespace HamsterHoard
                 bool facesLeft = !tile.FacesLeft;
                 Board[cell] = new Tile(tile.Kind, tile.Level, facesLeft);
                 View.TurnCookie(cell, facesLeft);
+                Refresh(false);
                 SaveRun();
             }
             else OpenChest(cell);
@@ -324,11 +342,13 @@ namespace HamsterHoard
             Refresh(false);
         }
 
+        internal bool AllowsSwap(Cell source, Cell target) => CanInteract && Board.CanSwap(source, target) &&
+            (Guide != 1 || source.Equals(HoardBoard.GuideSource) && target.Equals(HoardBoard.GuideTarget)) &&
+            (Guide != 2 || source.Equals(HoardBoard.GuideTarget) && target.Equals(HoardBoard.GuideMove));
+
         public void Swap(Cell source, Cell target)
         {
-            if (!CanInteract || !Board.CanSwap(source, target)) return;
-            if (Guide == 1 && !(source.Equals(HoardBoard.GuideSource) && target.Equals(HoardBoard.GuideTarget)) ||
-                Guide == 2 && !(source.Equals(HoardBoard.GuideTarget) && target.Equals(HoardBoard.GuideMove))) return;
+            if (!AllowsSwap(source, target)) return;
             Tile oldSource = Board[source], oldTarget = Board[target];
             Board.TrySwap(source, target);
             Swaps--;
@@ -412,6 +432,7 @@ namespace HamsterHoard
 
         void WaveFinished()
         {
+            View.Audio.Victory();
             Pointer.ResetGesture();
             Battle = null;
             View.ClearBattle();
@@ -430,7 +451,7 @@ namespace HamsterHoard
 
         IEnumerator FinishWave()
         {
-            float until = View.Clock + .65f;
+            float until = View.Clock + .85f;
             while (View.Clock < until) yield return null;
             int cleared = WaveIndex + 1;
             if (cleared % 3 == 2)

@@ -5,6 +5,7 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
+#if UNITY_EDITOR
 namespace HamsterHoard
 {
     public sealed class HoardCapturePilot : MonoBehaviour
@@ -50,10 +51,18 @@ namespace HamsterHoard
             File.WriteAllText(Work + "." + mode + ".result", result + "\n" + Screen.width + "x" + Screen.height);
         }
 
+        public static Vector2Int Resolution(string mode)
+        {
+            if (mode.StartsWith("desktop-", StringComparison.Ordinal)) return new Vector2Int(1920, 1080);
+            return new Vector2Int(1080, mode == "narrow" || mode == "endless" ||
+                mode.EndsWith("-narrow", StringComparison.Ordinal) ? 2362 : 1920);
+        }
+
         IEnumerator Run(string mode)
         {
-            int height = mode == "narrow" || mode == "endless" || mode.EndsWith("-narrow", StringComparison.Ordinal) ? 2362 : 1920;
-            Require(Screen.width == 1080 && Screen.height == height, "Game View preset");
+            Require(new Vector2Int(Screen.width, Screen.height) == Resolution(mode), "Game View preset");
+            bool desktop = mode.StartsWith("desktop-", StringComparison.Ordinal);
+            if (desktop) mode = mode.Substring(8);
             Require(game.Phase == HoardPhase.Home && game.View.Home.activeSelf, "Normal scene entrance");
             Require(!game.View.MainMenu.StartButton.IsInteractable(), "The home menu is locked during the startup opening");
             var startup = WaitForGiftBoxOpening();
@@ -83,6 +92,45 @@ namespace HamsterHoard
             Require(game.Phase == HoardPhase.Prepare && !game.View.Home.activeSelf, "Title leaves the field");
             Require(game.View.Panels.DayLabel.text == "第一天", "The first day has no subtitle");
             RequireCenteredLayout();
+            if (mode == "guests")
+            {
+                originalLevel = game.Level;
+                testLevel = Instantiate(originalLevel);
+                testLevel.Waves = new[] { new Wave(
+                    new Arrival(.1f, 0, Neighbor.Mouse, 1, 0),
+                    new Arrival(.1f, 2, Neighbor.Squirrel, 1, 0),
+                    new Arrival(.1f, 4, Neighbor.Turtle, 1, 0),
+                    new Arrival(.1f, 6, Neighbor.Raccoon, 1, 0)) };
+                game.Level = testLevel;
+                game.Restart(false);
+                IEnumerator spend = SpendMoves();
+                while (spend.MoveNext()) yield return spend.Current;
+                var speed = game.View.Hud.transform.Find("Field notes/加速").GetComponent<UnityEngine.UI.Button>();
+                yield return new WaitForEndOfFrame();
+                Click(speed);
+                Require(game.FastBattle, "Speed button enters double speed");
+                float deadline = Time.realtimeSinceStartup + 5;
+                while (game.Battle.Time < 1.65f && Time.realtimeSinceStartup < deadline) yield return null;
+                var frames = new HashSet<Sprite>();
+                for (int i = 0; i < 4; i++) frames.Add(game.View.Guests[i].Body.sprite);
+                Require(game.Battle.Guests.Count == 4 && frames.Count == 4, "All four neighbors have distinct artwork");
+                yield return new WaitForEndOfFrame();
+                Capture(Work + ".guests.png");
+                yield return null;
+                Click(game.View.Pause);
+                float time = game.Battle.Time;
+                yield return new WaitForSecondsRealtime(.15f);
+                Click(game.View.Panels.Restart);
+                yield return new WaitForSecondsRealtime(.15f);
+                Click(game.View.Panels.CancelRestart);
+                yield return new WaitForSecondsRealtime(.15f);
+                Require(game.Paused && time == game.Battle.Time, "Canceling restart preserves the paused battle");
+                Click(game.View.Panels.Continue);
+                yield return null;
+                Click(speed);
+                Require(!game.FastBattle, "Speed button restores normal speed");
+                yield break;
+            }
             if (mode == "merge")
             {
                 IEnumerator merges = RequireMergeFeedback();
@@ -150,6 +198,11 @@ namespace HamsterHoard
             }
             Restart();
             game.Restart(true);
+            if (desktop)
+            {
+                yield return new WaitForEndOfFrame();
+                Capture(Work + ".guide.png");
+            }
             Require(game.Guide == 1 && game.View.TipBox.gameObject.activeSelf, "Contextual tutorial");
             Require(((RectTransform)game.View.Skip.transform).anchoredPosition.y > 0,
                 "The tutorial skip action stays above the board");
@@ -176,7 +229,7 @@ namespace HamsterHoard
             Require(!game.View.TipBox.gameObject.activeSelf && !game.View.TipArrow.enabled,
                 "The last tutorial step has no bottom hint");
             yield return new WaitForEndOfFrame();
-            Capture(mode == "wide" ? "Docs/Playtest/preparation-1080x1920.png" : Work + ".narrow.png");
+            Capture(desktop ? Work + ".prepare.png" : mode == "wide" ? "Docs/Playtest/preparation-1080x1920.png" : Work + ".narrow.png");
 
             IEnumerator planning = SpendMoves();
             while (planning.MoveNext()) yield return planning.Current;
@@ -206,7 +259,7 @@ namespace HamsterHoard
                 {
                     RequireProjectSprites();
                     yield return new WaitForEndOfFrame();
-                    Capture("Docs/Playtest/battle-1080x1920.png");
+                    Capture(desktop ? Work + ".battle.png" : "Docs/Playtest/battle-1080x1920.png");
                     pictured = true;
                 }
                 yield return null;
@@ -307,6 +360,8 @@ namespace HamsterHoard
             lastGuest.Y = HoardBattle.GoalY + .01f;
             lastBattle.Tick(.05f);
             Require(hits == 5 && game.Phase == HoardPhase.Lost, "Five hits cause defeat");
+            yield return new WaitForEndOfFrame();
+            Capture(Work + ".lost.png");
             RestoreLevel();
             Restart();
             Require(game.WaveIndex == 0 && game.CastleHealth == 5 && HeartsMatchHealth() && game.Battle == null &&
@@ -317,7 +372,7 @@ namespace HamsterHoard
         void RequireCenteredLayout()
         {
             Vector2 center = Vector2.one * .5f;
-            foreach (var rect in game.View.Stage.GetComponentsInChildren<RectTransform>(true))
+            foreach (var rect in game.View.BoardRoot.GetComponentsInChildren<RectTransform>(true))
                 Require(rect.anchorMin != rect.anchorMax || rect.anchorMin == center,
                     $"Fixed layout uses the center anchor: {rect.name}");
             HoardView view = game.View;
@@ -706,7 +761,7 @@ namespace HamsterHoard
         IEnumerator RequireCatalogue(bool narrow)
         {
             var catalogue = game.View.Panels.Catalogue;
-            var homeButton = game.View.Home.transform.Find("Home actions/图鉴").GetComponent<UnityEngine.UI.Button>();
+            var homeButton = game.View.MainMenu.CodexButton;
             Click(homeButton);
             Require(game.CodexOpen && game.Phase == HoardPhase.Home, "Home opens the catalogue");
             yield return new WaitForSecondsRealtime(.2f);
@@ -823,6 +878,7 @@ namespace HamsterHoard
             float music = audio.MusicVolume, effects = audio.EffectsVolume;
             try
             {
+                yield return new WaitForSecondsRealtime(.17f);
                 yield return new WaitForEndOfFrame();
                 Capture(preview + (narrow ? "main-narrow.png" : "main.png"));
                 RequireProjectSprites();
@@ -1001,7 +1057,7 @@ namespace HamsterHoard
         {
             var textures = new HashSet<string> { "GiftBoxTrayCell", "SnackCastle", "HamsterExpressions", "EnemyMouse",
                 "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge", "GiftBoxTabs",
-                "GiftBoxBackdrop", "Wafer stamp", "Illustration medallion" };
+                "GiftBoxBackdrop", "Wafer stamp", "Illustration medallion", "PantryGuests" };
             Require(game.View.FieldMat.sprite.texture.name == "GiftBoxTrayCell" && game.View.Castle.sprite.texture.name == "SnackCastle" &&
                 game.View.Art.MouseRunUp[0].texture.name == "EnemyMouse", "Board, castle, and enemy artwork use the separated textures");
             foreach (var image in game.View.GetComponentsInChildren<UnityEngine.UI.Image>(true))
@@ -1015,6 +1071,11 @@ namespace HamsterHoard
         {
             game.View.Pause.onClick.Invoke();
             game.View.Panels.Restart.onClick.Invoke();
+            if (game.Paused)
+            {
+                Require(game.View.Panels.ConfirmRestart.gameObject.activeInHierarchy, "Restart protects the current run");
+                game.View.Panels.ConfirmRestart.onClick.Invoke();
+            }
         }
 
         void Tap(Cell at) => Gesture(at, at, -1);
@@ -1090,3 +1151,4 @@ namespace HamsterHoard
         }
     }
 }
+#endif

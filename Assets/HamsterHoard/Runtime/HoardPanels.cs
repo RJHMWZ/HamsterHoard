@@ -17,6 +17,8 @@ namespace HamsterHoard
         readonly Image menuIcon;
         readonly Text menuTitle, menuStatus, restartText;
         readonly Button pauseCatalogue, returnHome;
+        readonly RectTransform confirmation;
+        internal readonly Button ConfirmRestart, CancelRestart;
         internal Button ReturnHomeButton => returnHome;
 
         internal HoardCatalogue Catalogue { get; }
@@ -34,6 +36,7 @@ namespace HamsterHoard
             if (!PanelShape) PanelShape = MakePanelShape();
 
             Round(view.Pause.image, Linen);
+            if (view.Skip.image) Round(view.Skip.image, Linen);
             OpenCatalogue = Action(view.Hud.transform, "图鉴", new Rect(103, 45, 70, 44), Linen, game.ToggleCodex, 19);
             DayLabel = Label(view.Hud.transform, "", new Rect(90, 94, 420, 40), 24, Paper, TextAnchor.MiddleCenter, true);
             var dayOutline = DayLabel.gameObject.AddComponent<Outline>();
@@ -41,7 +44,7 @@ namespace HamsterHoard
 
             overlay = Place(view.Stage, "Game panels", new Rect(0, 0, Width, Height));
             // The dimmer extends past the safe-area canvas, while the panels stay within it.
-            Image shade = Surface(overlay, "Backdrop", new Rect(-Width, -Height, Width * 3, Height * 3),
+            Image shade = Surface(overlay, "Backdrop", new Rect(-4700, -Height, 10000, Height * 3),
                 new Color(.075f, .13f, .102f, .73f), false);
             shade.raycastTarget = true;
 
@@ -53,9 +56,22 @@ namespace HamsterHoard
             Surface(menu, "Divider", new Rect(34, 231, 398, 2), Border, false);
             Continue = Action(menu, "继续游戏", new Rect(34, 250, 398, 64), Forest, game.TogglePause, 24);
             pauseCatalogue = Action(menu, "道具图鉴", new Rect(34, 332, 193, 58), Sage, game.ToggleCodex);
-            Restart = CreateButton(menu, "Restart", new Rect(239, 332, 193, 58), Linen, () => game.Restart(false));
+            Restart = CreateButton(menu, "Restart", new Rect(239, 332, 193, 58), Linen, () =>
+            {
+                if (!game.Paused) game.Restart(false);
+                else
+                {
+                    menu.gameObject.SetActive(false);
+                    confirmation.gameObject.SetActive(true);
+                }
+            });
             restartText = Label(Restart.transform, "重新开始", new Rect(0, 0, 193, 58), 21, Ink, TextAnchor.MiddleCenter, true);
             returnHome = Action(menu, "主菜单", new Rect(239, 332, 193, 58), Linen, game.ReturnHome);
+            confirmation = Panel(overlay,"Confirm restart",466,282);
+            Label(confirmation,"重新开始？",new Rect(20,32,426,60),34,Ink,TextAnchor.MiddleCenter,true);
+            Label(confirmation,"本局进度会被覆盖，纪录和图鉴保留。",new Rect(16,94,434,55),21,Muted,TextAnchor.MiddleCenter);
+            CancelRestart = Action(confirmation,"取消",new Rect(34,183,193,62),Sage,() => Draw(game));
+            ConfirmRestart = Action(confirmation,"重新开始",new Rect(239,183,193,62),Forest,() => game.Restart(false));
 
             perkCards = new HoardPerkCards(overlay, view, game);
             Catalogue = new HoardCatalogue(overlay, view, game);
@@ -64,6 +80,7 @@ namespace HamsterHoard
 
         internal void Draw(HoardGame state)
         {
+            confirmation.gameObject.SetActive(false);
             int day = state.WaveIndex + 1;
             if (day != displayedDay)
             {
@@ -92,6 +109,12 @@ namespace HamsterHoard
             }
             if (!showingChoice) perkCards.Draw(showPerks ? state.Hand : null);
             Catalogue.SetOpen(state.CodexOpen);
+        }
+
+        internal void LayoutDesktop(bool wide)
+        {
+            overlay.localScale = Vector3.one * (wide ? 1.34f : 1);
+            perkCards.LayoutDesktop(wide);
         }
 
         internal float PlayPerkChoice(int index, float clock) => perkCards.PlayChoice(index, clock);

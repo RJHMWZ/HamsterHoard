@@ -49,6 +49,7 @@ namespace HamsterHoard
         int spawned;
         public float Time { get; private set; }
         public int Pending => pending.Count;
+        internal float HealthFraction(Guest guest) => guest.Health / enemies[(int)guest.Kind].Health;
         public IReadOnlyList<Guest> Guests => guests;
         public IReadOnlyList<Shot> Shots => shots;
         public bool Complete => Pending == 0 && guests.Count == 0;

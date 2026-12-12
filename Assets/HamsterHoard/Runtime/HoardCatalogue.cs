@@ -14,9 +14,9 @@ namespace HamsterHoard
         static readonly Color Faded = Hex(0x755C45);
         static readonly Color Uncollected = new Color(.70f, .64f, .54f, .61f);
         static readonly Color[] Washes = { Hex(0xCEDBB0), Hex(0xF4CD92), Hex(0xF6C8CC), Hex(0xE7C6A3), Hex(0xF0CF8F) };
-        static readonly string[] Tabs = { "瓜子", "曲奇", "果冻", "核桃", "宝箱" };
-        static readonly string[] Names = { "瓜子连发器", "曲奇投掷器", "果冻减速区", "核桃路障", "步数宝箱" };
-        static readonly string[] Notes =
+        internal static readonly string[] Tabs = { "瓜子", "曲奇", "果冻", "核桃", "宝箱" };
+        internal static readonly string[] Names = { "瓜子连发器", "曲奇投掷器", "果冻减速区", "核桃路障", "步数宝箱" };
+        internal static readonly string[] Notes =
         {
             "向同列入口发射瓜子，命中最先碰到的敌人。",
             "轻点切换左右，只攻击朝向一侧的敌人。",

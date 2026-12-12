@@ -11,8 +11,10 @@ namespace HamsterHoard
         HoardGiftBoxBackdrop backdrop;
         Sprite outside;
         float elapsed;
+        internal bool Desktop;
+        float End => Desktop ? .63f : Duration;
 
-        internal float Progress => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClosedHold, Duration, elapsed));
+        internal float Progress => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(Desktop ? .04f : ClosedHold, End, elapsed));
 
         readonly struct LidPose
         {
@@ -44,13 +46,13 @@ namespace HamsterHoard
         internal void Tick(float delta)
         {
             elapsed += delta;
-            if (elapsed >= Duration)
+            if (elapsed >= End)
             {
                 gameObject.SetActive(false);
                 return;
             }
 
-            sprite = Pose(GetPixelAdjustedRect()).InsideVisible ? backdrop.sprite : outside;
+            sprite = Desktop ? null : Pose(GetPixelAdjustedRect()).InsideVisible ? backdrop.sprite : outside;
             SetVerticesDirty();
         }
 
@@ -72,6 +74,12 @@ namespace HamsterHoard
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
+            if (Desktop)
+            {
+                DrawGradient(mesh, GetPixelAdjustedRect(), Vector4.zero,
+                    new Color(.19f,.09f,.04f,1 - Progress), new Color(.31f,.13f,.06f,1 - Progress));
+                return;
+            }
             if (!sprite || !backdrop) return;
 
             Rect area = GetPixelAdjustedRect();

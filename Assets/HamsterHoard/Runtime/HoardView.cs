@@ -80,6 +80,7 @@ namespace HamsterHoard
         RectTransform rewardLayer;
         CanvasGroup homePresentation;
         HoardGiftBoxOpening giftBoxOpening;
+        HoardTable table;
         internal bool OpeningGiftBox => giftBoxOpening && giftBoxOpening.gameObject.activeSelf;
         internal Sprite MergeRing { get; private set; }
         internal Sprite JumpShadow { get; private set; }
@@ -127,6 +128,7 @@ namespace HamsterHoard
             JumpShadow = MakeRadialSprite(ring: false);
             MainMenu = new HoardMainMenu(this, game);
             Panels = new HoardPanels(this, game);
+            table = new HoardTable(this, game);
             Audio.StartMusic();
             FitSafeArea();
         }
@@ -154,6 +156,7 @@ namespace HamsterHoard
                 rect.offsetMin = background.offsetMin;
                 rect.offsetMax = background.offsetMax;
             }
+            giftBoxOpening.Desktop = table.Desktop;
             giftBoxOpening.Begin(Backdrop, Art.GiftBoxLid);
         }
 
@@ -173,11 +176,14 @@ namespace HamsterHoard
             FitSafeArea();
             MainMenu?.Tick(Time.unscaledDeltaTime);
             Panels?.Tick(Time.unscaledDeltaTime, Clock);
+            table?.Tick();
         }
 
         void OnDestroy()
         {
             Panels?.Dispose();
+            table?.Dispose();
+            Audio?.Dispose();
             MenuStyle?.Dispose();
             DestroyGeneratedSprite(MergeRing);
             DestroyGeneratedSprite(JumpShadow);
@@ -204,6 +210,7 @@ namespace HamsterHoard
             float scale = Mathf.Min(size.x / Width, size.y / Height);
             Stage.localScale = Vector3.one * (Mathf.Min(safe.width / Width, safe.height / Height) / scale);
             Backdrop.SetVerticesDirty();
+            table?.Layout(safe.width / safe.height);
         }
 
         public void ResetView()
@@ -268,6 +275,8 @@ namespace HamsterHoard
         {
             lastBoardActivity = Clock;
             Pieces[cell.Index].SetMirrored(facesLeft);
+            bounce[cell.Index] = .23f;
+            Audio.Snap();
         }
 
         void DrawChestLabel(int i, Tile tile)
@@ -283,6 +292,7 @@ namespace HamsterHoard
 
         public void AnimateChestOpen(Cell cell, Tile tile)
         {
+            Audio.Reward();
             lastBoardActivity = Clock;
             Vector2 at = Center(cell.Col, cell.Row);
             Animate(Art.Tile(tile), at, at + Vector2.up * 13, SnackSize, .25f, 1, .93f, fade: true);
@@ -425,6 +435,7 @@ namespace HamsterHoard
             Skip.gameObject.SetActive(state.CanInteract && state.Guide > 0);
             ShowTip(state);
             if (!opening) Panels.Draw(state);
+            table.Draw();
             DrawHamsterExpression(state);
         }
 
@@ -443,14 +454,13 @@ namespace HamsterHoard
         void ShowTip(HoardGame state)
         {
             bool visible = state.CanInteract && (state.Guide == 1 || state.Guide == 2);
-            TipArrow.enabled = visible;
+            TipArrow.enabled = false;
             TipBox.gameObject.SetActive(visible);
             if (!visible) return;
 
             bool firstStep = state.Guide == 1;
             Cell source = firstStep ? HoardBoard.GuideSource : HoardBoard.GuideTarget;
             Vector2 at = Center(source.Col, source.Row);
-            TipArrow.rectTransform.anchoredPosition = at + new Vector2(0, 36);
             TipLabel.text = firstStep ? "把瓜子向上拖，造连发器" : "把连发器向右拖一格";
             TipBox.sizeDelta = new Vector2(Mathf.Min(272, TipLabel.preferredWidth + 28), 39);
             TipBox.anchoredPosition = at + new Vector2(34 + TipBox.sizeDelta.x * .5f, -25 - TipBox.sizeDelta.y * .5f);
@@ -487,21 +497,11 @@ namespace HamsterHoard
         static float BodyInset(Sprite sprite, bool raised) =>
             raised ? 12 : sprite ? SnackSize * sprite.rect.height / sprite.rect.width * .5f - 15 : 0;
 
-        static Color EnemyTint(Neighbor kind)
-        {
-            switch (kind)
-            {
-                case Neighbor.Squirrel: return Hex(0xFFD3A2);
-                case Neighbor.Turtle: return Hex(0xB0D5B9);
-                case Neighbor.Raccoon: return Hex(0xC5B6DF);
-                default: return Color.white;
-            }
-        }
-
         public static Vector2 GuestFoot(float lane, float row) => Center(lane, row);
 
         public void AnimateSwap(Cell a, Cell b, Tile oldA, Tile oldB)
         {
+            Audio.Slide();
             Pieces[a.Index].gameObject.SetActive(false);
             Pieces[b.Index].gameObject.SetActive(false);
             Slide(oldA, a, b, .16f, 1);
@@ -637,7 +637,7 @@ namespace HamsterHoard
                 int frame = guest.Queued || guest.VaultTime >= 0 || entry < 1
                     ? 0 : Mathf.FloorToInt(battle.Time * (guest.Slow > 0 ? 6 : 10)) + guest.Order;
                 float size = guest.Kind == Neighbor.Mouse ? 40 : guest.Kind == Neighbor.Raccoon ? 65 : 50;
-                view.Show(Art.Enemy(frame), GuestFoot(guest.Lane, guest.Y), size, 0);
+                view.Show(table.Enemy(guest.Kind,frame), GuestFoot(guest.Lane, guest.Y), size, 0);
                 float emerge = Mathf.SmoothStep(0, 1, entry / .32f);
                 float stretch = Mathf.Sin(entry * 2 * Mathf.PI) * .18f;
                 float hitSquash = guest.HitPulse > 0 ? Mathf.Sin(guest.HitPulse / .19f * Mathf.PI) * .19f : 0;
@@ -663,9 +663,16 @@ namespace HamsterHoard
                 shape = Vector2.Scale(shape, new Vector2(1 + squash * .7f, 1 - squash));
                 view.Pose(Vector2.up * GuestLift(guest, battle.Time), shape, tilt);
                 DrawJumpShadow(view, Arc(vault), size);
-                view.Health.enabled = false;
+                float hp = battle.HealthFraction(guest);
+                view.Health.enabled = hp < .999f && emerge > .9f;
+                if (view.Health.enabled)
+                {
+                    view.Health.rectTransform.sizeDelta = new Vector2(Mathf.Max(2,34 * hp),5);
+                    view.Health.rectTransform.anchoredPosition += Vector2.up * GuestLift(guest,battle.Time);
+                    view.Health.color = hp < .35f ? Hex(0xB72C3F) : Hex(0x246542);
+                }
                 Color tint = guest.HitPulse > .11f ? Hex(0xFFECCE) :
-                    guest.Slow > 0 ? Hex(0x86DBC1) : EnemyTint(guest.Kind);
+                    guest.Slow > 0 ? Hex(0x86DBC1) : Color.white;
                 tint.a = emerge;
                 view.Body.color = tint;
             }
@@ -780,6 +787,9 @@ namespace HamsterHoard
             Vector2 at = guest == null ? Center(shot.X, shot.Y) + Vector2.up * 5 :
                 GuestFoot(guest.Lane, guest.Y) + Vector2.up * (22 + GuestLift(guest, game.Battle.Time));
             Scatter(shot.Kind, at);
+            Audio.Hit();
+            var flash = Animate(MergeRing, at, at, shot.Kind == Snack.Cookie ? 82 : 45, .19f, .32f, 1, fade:true);
+            if (flash) flash.color = Hex(0xFFF4BD);
         }
 
         public void BreakWall(Cell cell) => Scatter(Snack.Walnut, Foot(cell) + Vector2.up * 22);
@@ -805,6 +815,13 @@ namespace HamsterHoard
         public void CastleHit()
         {
             lastCastleHit = Clock;
+            Audio.Damage(game.CastleHealth == 0);
+            Text damage = TakeMergeLabel();
+            damage.text = "-1";
+            damage.color = Hex(0xFFBCAB);
+            damage.fontSize = 28;
+            var at = new Vector2(0,305);
+            StartEffect(damage, at, at + Vector2.up * 48, .62f, 1.2f, .88f, 0, true, false);
             Audio.Pulse();
         }
 
