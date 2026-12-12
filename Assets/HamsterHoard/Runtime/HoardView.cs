@@ -30,7 +30,7 @@ namespace HamsterHoard
         internal const float EntryHopDuration = .40f;
         public static readonly Vector2 EntryTabSize = new Vector2(64, 31);
         static readonly Color EmptyHeartTint = new Color32(138, 172, 192, 105);
-        static readonly Color InactiveTabTint = new Color32(180, 163, 174, 255);
+        readonly float[] hatchOpen = new float[HoardBoard.Cols];
         static readonly Color[] SnackColors = { Color.white, Hex(0xAD7A50), Hex(0xC07746), Hex(0x83DDB4),
             Hex(0xAE7752), Hex(0xE4A44B) };
 
@@ -54,6 +54,8 @@ namespace HamsterHoard
         internal HoardMainMenu MainMenu { get; private set; }
         internal HoardMenuStyle MenuStyle { get; private set; }
         internal HoardAudio Audio { get; private set; }
+        internal HoardRig Defender { get; private set; }
+        HoardPennant westFlag, eastFlag;
 
         readonly List<HoardUnitView> depthOrder = new List<HoardUnitView>();
         readonly List<Effect> effects = new List<Effect>();
@@ -79,9 +81,9 @@ namespace HamsterHoard
         internal bool RevealingSnacks => revealStartedAt.HasValue;
         RectTransform rewardLayer;
         CanvasGroup homePresentation;
-        HoardGiftBoxOpening giftBoxOpening;
+        HoardSceneFade transition;
         HoardTable table;
-        internal bool OpeningGiftBox => giftBoxOpening && giftBoxOpening.gameObject.activeSelf;
+        internal bool Transitioning => transition && transition.Running;
         internal Sprite MergeRing { get; private set; }
         internal Sprite JumpShadow { get; private set; }
 
@@ -126,6 +128,12 @@ namespace HamsterHoard
             MenuStyle = new HoardMenuStyle(Swaps.font, Audio);
             MergeRing = MakeRadialSprite(ring: true);
             JumpShadow = MakeRadialSprite(ring: false);
+            // Keep the scene's baked marker as a mount, behind the crenellations.
+            Hamster.enabled = false;
+            Hamster.rectTransform.SetAsFirstSibling();
+            Defender = new HoardRig(Hamster.rectTransform,false);
+            westFlag = HoardPennant.Attach(Castle.rectTransform,-210,35,.30f);
+            eastFlag = HoardPennant.Attach(Castle.rectTransform,210,35,.30f);
             MainMenu = new HoardMainMenu(this, game);
             Panels = new HoardPanels(this, game);
             table = new HoardTable(this, game);
@@ -137,38 +145,20 @@ namespace HamsterHoard
         {
             SetSprite(FieldMat, Art.FieldMat);
             SetSprite(Castle, Art.Castle);
-            SetSprite(Hamster, Art.HamsterIdle);
+            if (Defender == null) SetSprite(Hamster, Art.HamsterIdle);
         }
 
-        internal void PlayGiftBoxOpening()
+        internal void BeginTransition()
         {
-            if (OpeningGiftBox || !Art.GiftBoxLid) return;
-            if (!giftBoxOpening)
-            {
-                var cover = new GameObject("Gift box opening", typeof(RectTransform), typeof(HoardGiftBoxOpening));
-                cover.SetActive(false);
-                giftBoxOpening = cover.GetComponent<HoardGiftBoxOpening>();
-                RectTransform rect = giftBoxOpening.rectTransform, background = Backdrop.rectTransform;
-                rect.SetParent(background.parent, false);
-                rect.anchorMin = background.anchorMin;
-                rect.anchorMax = background.anchorMax;
-                rect.pivot = background.pivot;
-                rect.offsetMin = background.offsetMin;
-                rect.offsetMax = background.offsetMax;
-            }
-            giftBoxOpening.Desktop = table.Desktop;
-            giftBoxOpening.Begin(Backdrop, Art.GiftBoxLid);
+            if (!transition) transition = HoardSceneFade.Create(Safe.parent);
+            transition.Begin();
         }
 
-        internal void TickGiftBoxOpening(float delta)
-        {
-            giftBoxOpening.Tick(delta);
-            if (Home.activeSelf) homePresentation.alpha = giftBoxOpening.Progress;
-        }
+        internal void TickTransition(float delta) => transition.Tick(delta);
 
-        internal void FinishGiftBoxOpening()
+        internal void FinishTransition()
         {
-            if (OpeningGiftBox) giftBoxOpening.gameObject.SetActive(false);
+            if (Transitioning) transition.Finish();
         }
 
         void LateUpdate()
@@ -202,6 +192,7 @@ namespace HamsterHoard
             var size = new Vector2Int(Screen.width, Screen.height);
             if (size.x <= 0 || size.y <= 0 || safe.width <= 0 || safe.height <= 0) return;
             if (size == previousScreen && safe == previousSafe) return;
+            if (game && game.Pointer) game.Pointer.ResetGesture();
             previousScreen = size;
             previousSafe = safe;
             Safe.anchorMin = new Vector2(safe.xMin / size.x, safe.yMin / size.y);
@@ -209,7 +200,6 @@ namespace HamsterHoard
             Safe.offsetMin = Safe.offsetMax = Vector2.zero;
             float scale = Mathf.Min(size.x / Width, size.y / Height);
             Stage.localScale = Vector3.one * (Mathf.Min(safe.width / Width, safe.height / Height) / scale);
-            Backdrop.SetVerticesDirty();
             table?.Layout(safe.width / safe.height);
         }
 
@@ -220,7 +210,7 @@ namespace HamsterHoard
             lastCastleHit = lastDefenseCheer = float.NegativeInfinity;
             stashStartedAt = revealStartedAt = null;
             Castle.color = Color.white;
-            SetSprite(Hamster, Art.HamsterIdle);
+            Defender.Pose(0,HamsterMood.Idle,0);
             effects.Clear();
             chestRewards.Clear();
             nextRewardLaunch = 0;
@@ -409,28 +399,18 @@ namespace HamsterHoard
         public void DrawHud(HoardGame state)
         {
             bool home = state.Phase == HoardPhase.Home;
-            bool opening = OpeningGiftBox;
+            bool opening = Transitioning;
             if (Home.activeSelf != home)
             {
                 Home.SetActive(home);
                 if (!home) MainMenu.Hide();
             }
-            homePresentation.alpha = home && opening ? giftBoxOpening.Progress : 1f;
             homePresentation.interactable = homePresentation.blocksRaycasts = !opening;
             Hud.SetActive(!home && !opening);
             BoardRoot.gameObject.SetActive(!home);
             for (int i = 0; i < Hearts.Length; i++)
                 Hearts[i].color = i < state.CastleHealth ? Color.white : EmptyHeartTint;
             DrawMoveCount(state.Swaps);
-            int arrivalLanes = 0;
-            foreach (Arrival arrival in state.Wave.Arrivals)
-                arrivalLanes |= 1 << arrival.Lane;
-            for (int lane = 0; lane < EntryTabs.Length; lane++)
-            {
-                Image tab = EntryTabs[lane];
-                if (state.Phase != HoardPhase.Battle) SetSprite(tab, Art.EntryTabClosed);
-                tab.color = (arrivalLanes & (1 << lane)) != 0 ? Color.white : InactiveTabTint;
-            }
             Pause.interactable = state.Phase != HoardPhase.Lost;
             Skip.gameObject.SetActive(state.CanInteract && state.Guide > 0);
             ShowTip(state);
@@ -625,11 +605,19 @@ namespace HamsterHoard
         public void DrawBattle(HoardBattle battle)
         {
             int used = 0;
-            int openTabs = 0;
+            int arrivals = 0;
+            Array.Clear(hatchOpen,0,hatchOpen.Length);
+            for (int i = 0; i < battle.Pending; i++)
+                arrivals |= 1 << battle.PendingArrivals[i].Lane;
             foreach (Guest guest in battle.Guests)
             {
                 float entry = Mathf.Clamp01((battle.Time - guest.SpawnedAt) / EntryHopDuration);
-                if (entry < 1) openTabs |= 1 << guest.Lane;
+                if (entry < 1)
+                {
+                    arrivals |= 1 << guest.Lane;
+                    float lift = Mathf.Min(entry*5,(1-entry)*3);
+                    hatchOpen[guest.Lane] = Mathf.Max(hatchOpen[guest.Lane],Mathf.SmoothStep(0,1,lift));
+                }
                 if (!guest.Alive || used == Guests.Length) continue;
                 HoardUnitView view = Guests[used++];
                 float vault = VaultProgress(guest);
@@ -676,8 +664,7 @@ namespace HamsterHoard
                 tint.a = emerge;
                 view.Body.color = tint;
             }
-            for (int lane = 0; lane < EntryTabs.Length; lane++)
-                SetSprite(EntryTabs[lane], (openTabs & (1 << lane)) != 0 ? Art.EntryTabOpen : Art.EntryTabClosed);
+            table.Entrances(arrivals,hatchOpen);
             for (int i = used; i < Guests.Length; i++) HideGuest(Guests[i]);
 
             int shotIndex = 0;
@@ -944,17 +931,20 @@ namespace HamsterHoard
                 lastHamsterPhase = state.Phase;
                 lastBoardActivity = Clock;
             }
-            Sprite expression = HamsterExpression(state);
-            if (!expression) expression = Art.HamsterIdle;
-            if (Hamster.sprite != expression) SetSprite(Hamster, expression);
+            if (state.Phase == HoardPhase.Home) return;
+            var mood = HamsterExpression(state, out float gaze);
+            Defender.Pose(Clock,mood,gaze);
+            westFlag.SetWind(Clock*4);
+            eastFlag.SetWind(Clock*4-1.7f);
         }
 
-        Sprite HamsterExpression(HoardGame state)
+        HamsterMood HamsterExpression(HoardGame state, out float gaze)
         {
+            gaze = Mathf.Sin(Clock*1.5f)*.4f;
             float sinceHit = Clock - lastCastleHit;
-            if (state.Phase == HoardPhase.Lost) return Art.HamsterWorried;
-            if (sinceHit < SurpriseDuration) return Art.HamsterSurprised;
-            if (state.Phase == HoardPhase.Results || state.Phase == HoardPhase.Perk) return Art.HamsterBigHappy;
+            if (state.Phase == HoardPhase.Lost) return HamsterMood.Worried;
+            if (sinceHit < SurpriseDuration) return HamsterMood.Surprised;
+            if (state.Phase == HoardPhase.Results || state.Phase == HoardPhase.Perk) return HamsterMood.BigHappy;
             if (state.Phase == HoardPhase.Battle)
             {
                 float nearest = float.PositiveInfinity;
@@ -962,19 +952,21 @@ namespace HamsterHoard
                 for (int i = 0; i < guests.Count; i++)
                 {
                     Guest guest = guests[i];
-                    if (guest.Alive) nearest = Mathf.Min(nearest, guest.Y);
+                    if (!guest.Alive || guest.Y >= nearest) continue;
+                    nearest = guest.Y;
+                    gaze = guest.Lane / 3.5f - 1;
                 }
-                if (sinceHit < HitWorryDuration || nearest <= 1.35f) return Art.HamsterWorried;
-                if (Clock - lastDefenseCheer < CheerDuration) return Art.HamsterHappy;
-                if (nearest <= 3 || state.Battle.Time % 5 < 3.2f) return Art.HamsterStrict;
+                if (sinceHit < HitWorryDuration || nearest <= 1.35f) return HamsterMood.Worried;
+                if (Clock - lastDefenseCheer < CheerDuration) return HamsterMood.Happy;
+                if (nearest <= 3 || state.Battle.Time % 5 < 3.2f) return HamsterMood.Strict;
             }
             if (state.Phase == HoardPhase.Prepare)
             {
                 float idleTime = Clock - lastBoardActivity;
-                if (idleTime >= 8) return Art.HamsterSleep;
-                if (idleTime >= 2 && idleTime < 3.3f) return Art.HamsterCute;
+                if (idleTime >= 8) return HamsterMood.Sleep;
+                if (idleTime >= 2 && idleTime < 3.3f) return HamsterMood.Cute;
             }
-            return Art.HamsterIdle;
+            return HamsterMood.Idle;
         }
 
         static Vector3 EffectScale(float scale, bool mirrored) => new Vector3(mirrored ? -scale : scale, scale, scale);

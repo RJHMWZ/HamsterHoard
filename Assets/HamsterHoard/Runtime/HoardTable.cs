@@ -5,7 +5,7 @@ using static HamsterHoard.HoardView;
 
 namespace HamsterHoard
 {
-    // Landscape HUD shares the portrait board, input surface and save state.
+    // Both orientations share one board, roster and set of controls.
     internal sealed class HoardTable
     {
         readonly HoardView view;
@@ -13,20 +13,26 @@ namespace HamsterHoard
         readonly HoardMenuStyle style;
         readonly RawImage background;
         readonly Texture2D welcome, table;
-        readonly RectTransform left, right, frame;
-        readonly Text phase, count, infoTitle, info, detail, speedText, movesTitle;
-        readonly Image preview, portrait;
+        readonly RectTransform day, dayBand, roster, waveBand, inspector, moves;
+        readonly Text waveTitle, infoTitle, detail, speedText;
+        readonly Image preview;
         readonly Button speed;
-        readonly RectTransform[] arrows = new RectTransform[8];
+        readonly RectTransform[] arrows = new RectTransform[HoardBoard.Cols];
+        readonly Image[] lanes = new Image[HoardBoard.Cols];
+        readonly HoardTray[] hatches = new HoardTray[HoardBoard.Cols];
         readonly Sprite[,] guests = new Sprite[3,3];
-        readonly RectTransform[] controls;
-        readonly Vector2[] origins;
+        const int SpeciesCount = (int)Neighbor.Raccoon + 1;
+        readonly int[] counts = new int[SpeciesCount];
+        readonly int[] shown = new int[SpeciesCount];
+        readonly float[] pulseUntil = new float[SpeciesCount];
+        const float PulseDuration = .24f;
+        readonly Image[] icons = new Image[SpeciesCount];
+        readonly Text[] amounts = new Text[SpeciesCount];
         readonly Text result;
         readonly Image cursor, destination, guideFrom, guideTo;
         readonly RectTransform guideArrow;
-        static readonly string[] Species = { "小鼠", "松鼠", "乌龟", "浣熊" };
-        int remaining = -1, hover = -2;
-        float side, resultStart;
+        int hover = -1, durability;
+        float resultStart;
         bool desktop;
         HoardPhase previous;
         internal bool Desktop => desktop;
@@ -46,7 +52,7 @@ namespace HamsterHoard
                 var bounds = new Rect((x[col]-144)*unit, (1254-y[row])*unit, 288*unit, 380*unit);
                 guests[row,col] = Sprite.Create(sheet, bounds, Vector2.one * .5f, 100, 0, SpriteMeshType.FullRect);
             }
-            welcome = Resources.Load<Texture2D>("PantryWelcome");
+            welcome = Resources.Load<Texture2D>("BakeryLight");
             table = Resources.Load<Texture2D>("PantryTable");
             background = HoardMenuStyle.Rect(view.Backdrop.transform.parent, "Bakery", new Rect()).gameObject.AddComponent<RawImage>();
             background.raycastTarget = false;
@@ -55,49 +61,56 @@ namespace HamsterHoard
             background.rectTransform.anchorMax = Vector2.one;
             background.rectTransform.offsetMin = background.rectTransform.offsetMax = Vector2.zero;
 
-            frame = HoardMenuStyle.Rect(view.BoardRoot, "Cookie tray", new Rect(-17,-15,586,717));
+            view.Backdrop.enabled = false;
+
+            var frame = HoardMenuStyle.Rect(view.BoardRoot, "Cookie tray", new Rect(-17,-15,586,717));
             frame.SetAsFirstSibling();
             style.Surface(frame, "Shadow", new Rect(-3,9,592,722), Shade);
             style.Surface(frame, "Crust", new Rect(0,0,586,717), Ink);
             style.Surface(frame, "Caramel", new Rect(4,4,578,708), Toast);
             style.Surface(frame, "Honey", new Rect(7,6,572,697), Honey);
-            style.Surface(frame, "Velvet", new Rect(14,13,558,683), Hex(0x873843));
-            style.Surface(frame, "Runway", new Rect(19,535,548,156), Hex(0xB94D47));
-            for (int lane = 0; lane < 8; lane++)
+            style.Surface(frame, "Inset", new Rect(14,13,558,683), Dark);
+            style.Surface(frame, "Felt", new Rect(18,535,550,156), Hex(0x245047));
+            HoardTray.Attach(view.FieldMat,false);
+            for (int lane = 0; lane < arrows.Length; lane++)
             {
-                float cx = Center(lane,0).x;
-                if (lane > 0) style.Surface(frame, "Stitch", new Rect(cx + 258,555,2,129), Shade);
+                float cx = frame.rect.width / 2 + Center(lane,0).x;
+                lanes[lane] = style.Surface(frame, "Lane", new Rect(cx-31,555,62,129), Forest);
+                hatches[lane] = HoardTray.Attach(view.EntryTabs[lane],true);
                 var arrow = HoardMenuStyle.Rect(view.BoardRoot, "Incoming", new Rect(0,0,38,24));
                 DrawArrow(arrow);
                 arrows[lane] = arrow;
             }
 
-            left = Card("Day", 460);
-            right = Card("Field notes", 460);
-            style.Surface(left,"Day ribbon",new Rect(20,24,288,72),Forest);
-            style.Text(left,"城堡生命",new Rect(0,112,328,38),24,Ink,bold:true);
-            style.Surface(left,"Rule",new Rect(38,220,252,3),Honey);
-            movesTitle = style.Text(left,"剩余步数",new Rect(0,243,328,40),24,Ink,bold:true);
-            phase = style.Text(left,"",new Rect(0,389,328,43),25,Forest,bold:true);
-            style.Surface(right,"Wave ribbon",new Rect(20,24,288,72),Forest);
-            count = style.Text(right,"",new Rect(22,24,284,72),28,Foam,bold:true);
-            preview = Art(right,"Subject",new Rect(104,111,120,103),view.Art.Seed.Snack);
-            infoTitle = style.Text(right,"",new Rect(14,218,300,45),26,Ink,bold:true);
-            info = style.Text(right,"",new Rect(28,265,272,92),21,Dark);
-            info.horizontalOverflow = HorizontalWrapMode.Wrap;
-            style.Surface(right,"Note",new Rect(24,370,280,60),Hex(0xF8D89C));
-            detail = style.Text(right,"",new Rect(26,370,276,60),20,Ink,bold:true);
-            speed = style.Action(right,"加速",new Rect(24,490,280,62),Honey,game.ToggleSpeed);
-            speedText = speed.GetComponentInChildren<Text>();
-            portrait = Art(left,"Defender",new Rect(115,285,98,96),view.Art.HamsterIdle);
             var hud = view.Hud.transform;
-            left.SetAsFirstSibling();
-            right.SetAsFirstSibling();
-            controls = new[] {view.BoardRoot, (RectTransform)view.Hearts[0].transform.parent,
-                (RectTransform)view.Swaps.transform.parent, view.Panels.DayLabel.rectTransform,
-                (RectTransform)view.Pause.transform, (RectTransform)view.Panels.OpenCatalogue.transform,
-                (RectTransform)view.Skip.transform};
-            origins = System.Array.ConvertAll(controls, c => c.anchoredPosition);
+            day = (RectTransform)style.Panel(hud,"Day",256,216).transform;
+            dayBand = style.Surface(day,"Day ribbon",new Rect(),Forest).rectTransform;
+            day.SetAsFirstSibling();
+            moves = (RectTransform)view.Swaps.transform.parent;
+            var notes = HoardMenuStyle.Rect(hud,"Field notes",new Rect(0,0,Width,Height));
+            roster = (RectTransform)style.Panel(notes,"Visitors",256,216).transform;
+            waveBand = style.Surface(roster,"Wave ribbon",new Rect(),Forest).rectTransform;
+            waveTitle = style.Text(roster,"",new Rect(),27,Foam,bold:true);
+            for (int i = 0; i < SpeciesCount; i++)
+            {
+                icons[i] = Art(roster,"Visitor",new Rect(),Enemy((Neighbor)i,0));
+                amounts[i] = style.Text(roster,"",new Rect(),24,Ink,bold:true);
+            }
+            speed = style.Action(notes,"加速",new Rect(0,0,115,56),Honey,game.ToggleSpeed);
+            speedText = speed.GetComponentInChildren<Text>();
+            speedText.rectTransform.anchoredPosition += Vector2.right * 17;
+            for (int i = 0; i < 2; i++)
+            {
+                var mark = HoardMenuStyle.Rect(speed.transform,"Fast forward",new Rect(10+12*i,14,38,24));
+                DrawArrow(mark);
+                mark.localScale = Vector3.one * .59f;
+                mark.localEulerAngles = Vector3.back * 90;
+            }
+            inspector = (RectTransform)style.Panel(notes,"Selected device",300,106).transform;
+            preview = Art(inspector,"Subject",new Rect(19,23,57,60),view.Art.Seed.Snack);
+            infoTitle = style.Text(inspector,"",new Rect(82,20,196,32),21,Ink,TextAnchor.MiddleLeft,true);
+            detail = style.Text(inspector,"",new Rect(82,53,196,30),18,Forest,TextAnchor.MiddleLeft);
+            inspector.gameObject.SetActive(false);
             cursor = Highlight("Selected", Honey);
             destination = Highlight("Swap", Foam);
             guideFrom = Highlight("Drag from here", Hex(0xFFCA31));
@@ -129,12 +142,6 @@ namespace HamsterHoard
             return image;
         }
 
-        RectTransform Card(string title, float height)
-        {
-            var card = (RectTransform)style.Panel(view.Hud.transform,title,328,height).transform;
-            return card;
-        }
-
         internal Sprite Enemy(Neighbor kind, int step) => kind == Neighbor.Mouse ? view.Art.Enemy(step) :
             guests[(int)kind-1, (step & 1) == 0 ? 0 : 1 + (step >> 1 & 1)];
 
@@ -147,31 +154,58 @@ namespace HamsterHoard
         {
             float width = Height * ratio;
             desktop = width >= 1480;
-            background.gameObject.SetActive(desktop);
-            view.Backdrop.enabled = !desktop;
             view.MainMenu.Layout(desktop, width);
             view.Panels.LayoutDesktop(desktop);
-            frame.gameObject.SetActive(desktop);
-            left.gameObject.SetActive(desktop);
-            right.gameObject.SetActive(desktop);
-            side = Mathf.Clamp(width * .319f, 565, 662);
-            left.anchoredPosition = new Vector2(-side,36);
-            right.anchoredPosition = new Vector2(side,36);
-            void Place(int i, float x, float y, float scale)
+            var hearts = (RectTransform)view.Hearts[0].transform.parent;
+            var label = view.Panels.DayLabel;
+            label.GetComponent<Outline>().enabled = false;
+            Rect band;
+            if (desktop)
             {
-                controls[i].anchoredPosition = desktop ? new Vector2(x,y) : origins[i];
-                controls[i].localScale = Vector3.one * (desktop ? scale : 1);
+                float side = Mathf.Clamp(width * .305f,550,642);
+                day.sizeDelta = roster.sizeDelta = new Vector2(256,216);
+                band = new Rect(21,21,214,53);
+                PlaceUiRect(dayBand,band);
+                Place(day,-side,70);
+                Place(roster,side,70);
+                Place(inspector,side,-113);
+                Place(view.BoardRoot,0,6,1.245f);
+                Place(label.rectTransform,-side,131,1.18f);
+                Place(hearts,-side,74,1.26f);
+                Place(moves,-side,25,1.12f);
+                Place((RectTransform)view.Pause.transform,-side-69,-95,1.35f);
+                Place((RectTransform)view.Panels.OpenCatalogue.transform,-side+46,-95,1.35f);
+                Place((RectTransform)view.Skip.transform,side,233,1.25f);
+                Place((RectTransform)speed.transform,-side,13);
             }
-            Place(0,0,6,1.245f);
-            Place(1,-side,82,1.52f);
-            Place(2,-side,-66,1.32f);
-            Place(3,-side,206,1.32f);
-            Place(4,-side-94,-256,1.4f);
-            Place(5,-side+44,-256,1.4f);
-            Place(6,side,355,1.32f);
-            controls[2].gameObject.SetActive(!desktop || game.Phase != HoardPhase.Battle);
-            view.Panels.DayLabel.GetComponent<Outline>().enabled = !desktop;
+            else
+            {
+                // The compact display uses the same two plaques, above and below the board.
+                day.sizeDelta = new Vector2(208,122);
+                roster.sizeDelta = new Vector2(464,90);
+                band = new Rect(19,19,92,50);
+                PlaceUiRect(dayBand,new Rect(19,19,170,43));
+                Place(day,0,482);
+                Place(roster,0,-498);
+                Place(view.BoardRoot,0,-8);
+                Place(label.rectTransform,0,503);
+                Place(hearts,0,460);
+                Place(moves,211,509,1.1f);
+                Place((RectTransform)view.Pause.transform,-246,497,1.1f);
+                Place((RectTransform)view.Panels.OpenCatalogue.transform,-167,497,1.1f);
+                Place((RectTransform)view.Skip.transform,211,430);
+                Place((RectTransform)speed.transform,211,497);
+            }
+            PlaceUiRect(waveBand,band);
+            PlaceUiRect(waveTitle.rectTransform,band);
+            waveTitle.fontSize = desktop ? 27 : 22;
             if (game.Board != null) Draw();
+        }
+
+        static void Place(RectTransform rect,float x,float y,float scale = 1)
+        {
+            rect.anchoredPosition = new Vector2(x,y);
+            rect.localScale = Vector3.one * scale;
         }
 
         internal void Draw()
@@ -197,71 +231,122 @@ namespace HamsterHoard
             }
             else if (game.Phase != HoardPhase.Results) result.enabled = false;
             previous = game.Phase;
-            hover = -2;
-            remaining = -1;
-            for (int lane = 0; lane < 8; lane++)
-                arrows[lane].gameObject.SetActive(prepare && view.EntryTabs[lane].color == Color.white);
-            if (!desktop) return;
+            Inspect(-1);
             bool home = game.Phase == HoardPhase.Home;
             background.texture = home ? welcome : table;
             float aspect = (float)Screen.width / Screen.height;
             float ratio = aspect * background.texture.height / background.texture.width;
             float w = Mathf.Min(1,ratio), h = Mathf.Min(1,1/ratio);
-            background.uvRect = new Rect((1-w)*.5f,(1-h)*.5f,w,h);
+            // On a tall screen retain the illustrated side of the table instead of a blank wood strip.
+            float crop = Mathf.Lerp(.5f,home ? .91f : .045f,Mathf.InverseLerp(1.4f,.8f,aspect));
+            background.uvRect = new Rect((1-w)*crop,(1-h)*.5f,w,h);
             if (home) return;
-            int total = 0;
-            foreach (var arrival in game.Wave.Arrivals) total += arrival.Count;
-            count.text = $"来敌  {total} 只";
-            controls[2].gameObject.SetActive(!battle);
-            portrait.gameObject.SetActive(battle);
-            movesTitle.text = battle ? "自动防守中" : "剩余步数";
-            phase.text = battle ? "点击曲奇切换朝向" : game.Swaps == 1 ? "最后一步" : "步数用完后开战";
+            if (!battle)
+            {
+                int previewLanes = 0;
+                foreach (var arrival in game.Wave.Arrivals) previewLanes |= 1 << arrival.Lane;
+                Entrances(previewLanes,null);
+            }
+            for (int lane = 0; lane < arrows.Length; lane++)
+                arrows[lane].gameObject.SetActive(prepare && hatches[lane].Lit);
+            moves.gameObject.SetActive(!battle);
             speed.gameObject.SetActive(battle);
-            speedText.text = game.FastBattle ? "速度  ×2    [F]" : "速度  ×1    [F]";
-            if (battle) UpdateCount();
-            Inspect(-1);
+            speedText.text = game.FastBattle ? "×2" : "×1";
+            waveTitle.text = battle ? "剩余" : "来敌";
+            UpdateRoster(true);
         }
 
-        void UpdateCount()
+        internal void Entrances(int mask, float[] open)
         {
-            int n = game.Battle.Pending + game.Battle.Guests.Count;
-            if (remaining == n) return;
-            remaining = n;
-            count.text = $"剩余  {n} 只";
-            movesTitle.text = game.FastBattle ? "双倍速度" : "正常速度";
+            for (int lane = 0; lane < lanes.Length; lane++)
+            {
+                bool active = (mask & (1 << lane)) != 0;
+                lanes[lane].color = active ? Hex(0x5A9885) : Hex(0x32675B);
+                hatches[lane].SetHatch(active,open == null ? 0 : open[lane]);
+            }
+        }
+
+        void UpdateRoster(bool force = false)
+        {
+            System.Array.Clear(counts,0,counts.Length);
+            if (game.Phase == HoardPhase.Battle)
+            {
+                var battle = game.Battle;
+                for (int i = 0; i < battle.Pending; i++) counts[(int)battle.PendingArrivals[i].Kind]++;
+                for (int i = 0; i < battle.Guests.Count; i++)
+                {
+                    var guest = battle.Guests[i];
+                    if (guest.Alive) counts[(int)guest.Kind]++;
+                }
+            }
+            else if (game.Phase == HoardPhase.Prepare || game.Phase == HoardPhase.Resolve)
+                foreach (var arrival in game.Wave.Arrivals) counts[(int)arrival.Kind] += arrival.Count;
+
+            bool changed = force;
+            int kinds = 0;
+            for (int i = 0; i < SpeciesCount; i++)
+            {
+                if (counts[i] > 0) kinds++;
+                if (shown[i] != counts[i]) changed = true;
+            }
+            if (!changed) return;
+            roster.gameObject.SetActive(kinds > 0);
+            for (int i = 0; i < SpeciesCount; i++)
+            {
+                if (counts[i] != shown[i])
+                {
+                    pulseUntil[i] = view.Clock + PulseDuration;
+                    shown[i] = counts[i];
+                }
+                icons[i].gameObject.SetActive(counts[i] > 0);
+                amounts[i].gameObject.SetActive(counts[i] > 0);
+            }
+            if (kinds == 0) return;
+            float spacing = desktop ? Mathf.Min(98,214f/kinds) : Mathf.Min(119,332f/kinds);
+            int slot = 0;
+            for (int i = 0; i < SpeciesCount; i++)
+            {
+                if (counts[i] == 0) continue;
+                float x = (slot++ - (kinds-1)*.5f) * spacing;
+                float size = desktop ? Mathf.Min(76,spacing-4) : 42;
+                PlaceUiRect(icons[i].rectTransform,desktop
+                    ? new Rect(128+x-size/2,118-size/2,size,size)
+                    : new Rect(267+x-21,24,42,42));
+                PlaceUiRect(amounts[i].rectTransform,desktop
+                    ? new Rect(100+x,157,56,33)
+                    : new Rect(285+x,28,52,33));
+                amounts[i].fontSize = desktop ? 23 : 19;
+                amounts[i].text = $"×{counts[i]}";
+            }
         }
 
         void Inspect(int index)
         {
-            if (index == hover) return;
-            hover = index;
             if (index < 0)
             {
-                Neighbor first = game.Wave.Arrivals.Length > 0 ? game.Wave.Arrivals[0].Kind : Neighbor.Mouse;
-                preview.sprite = Enemy(first,0);
-                bool defending = game.Phase == HoardPhase.Battle;
-                infoTitle.text = defending ? "守住饼干城堡" : "首批来敌 · " + Species[(int)first];
-                info.text = defending ? "每漏过一只敌人，\n城堡就失去一颗心。" : "金色箭头标出了入口。\n把瓜子连发器放在同列。";
-                detail.text = defending ? "按 Esc 暂停" : "悬停查看道具";
+                if (hover >= 0) inspector.gameObject.SetActive(false);
+                hover = -1;
                 return;
             }
             var cell = Cell.FromIndex(index);
             var tile = game.Board[cell];
-            int i = (int)tile.Kind - 1;
+            int hp = game.Battle == null ? 0 : Mathf.CeilToInt(game.Battle.Durability(cell));
+            if (hover == index && hp == durability) return;
+            hover = index;
+            durability = hp;
+            inspector.gameObject.SetActive(true);
             preview.sprite = view.Art.Tile(tile);
-            infoTitle.text = tile.Level == 0 ? HoardCatalogue.Tabs[i] : $"{HoardCatalogue.Names[i]}  Lv.{tile.Level}";
-            info.text = tile.Level == 0 ? $"横向或纵向连成三个，\n合成{HoardCatalogue.Names[i]}。" : HoardCatalogue.Notes[i];
-            if (tile.ChestMoves > 0) detail.text = $"点击领取 {tile.ChestMoves} 步";
-            else if (tile.Level == 0) detail.text = "拖动交换相邻格";
+            infoTitle.text = $"{HoardCatalogue.Names[(int)tile.Kind - 1]}  Lv.{tile.Level}";
+            if (tile.ChestMoves > 0) detail.text = $"点击 +{tile.ChestMoves} 步";
             else
             {
                 var stats = game.Level.Stats(tile,game.Perks);
                 detail.text = tile.Kind switch
                 {
                     Snack.Seed => $"伤害 {stats.Damage:0.#}  ·  射程 {stats.Range:g} 格",
-                    Snack.Cookie => (tile.FacesLeft ? "向左" : "向右") + $"  ·  伤害 {stats.Damage:0.#}",
+                    Snack.Cookie => (tile.FacesLeft ? "向左" : "向右") + "  ·  点击转向",
                     Snack.Jelly => $"减速 {stats.Slow:0%}  ·  半径 {stats.AreaRadius:g} 格",
-                    _ => $"耐久 {(game.Battle?.Durability(cell) ?? stats.Durability):0.#}"
+                    _ => $"耐久 {(game.Battle == null ? stats.Durability : hp):0.#}"
                 };
             }
         }
@@ -284,11 +369,19 @@ namespace HamsterHoard
             }
             if (game.Phase == HoardPhase.Prepare)
                 for (int lane = 0; lane < arrows.Length; lane++)
-                    arrows[lane].anchoredPosition = new Vector2(Center(lane,0).x, -314+5*Mathf.Sin(view.Clock*5));
-            if (desktop && game.Phase == HoardPhase.Battle)
+                    if (arrows[lane].gameObject.activeSelf)
+                        arrows[lane].anchoredPosition = new Vector2(Center(lane,0).x, -314+5*Mathf.Sin(view.Clock*5));
+            if (game.Phase == HoardPhase.Battle) UpdateRoster();
+            for (int i = 0; i < SpeciesCount; i++)
             {
-                portrait.sprite = view.Hamster.sprite;
-                UpdateCount();
+                if (pulseUntil[i] <= 0) continue;
+                float t = (pulseUntil[i]-view.Clock) / PulseDuration;
+                if (t <= 0 || t > 1.001f)
+                {
+                    pulseUntil[i] = 0;
+                    amounts[i].rectTransform.localScale = Vector3.one;
+                }
+                else amounts[i].rectTransform.localScale = Vector3.one * (1 + .15f*Mathf.Sin(t*Mathf.PI));
             }
             cursor.enabled = destination.enabled = false;
             if (!game.CanTapBoard || !Input.mousePresent || guideFrom.enabled) return;
@@ -296,7 +389,7 @@ namespace HamsterHoard
             Cell cell = CellAt(local);
             bool valid = cell.Valid && game.Board[cell].Kind != Snack.Empty &&
                 (game.CanUseBoard || !game.Board[cell].Stashes);
-            if (desktop) Inspect(valid ? cell.Index : -1);
+            if (desktop) Inspect(valid && game.Board[cell].Level > 0 ? cell.Index : -1);
             if (!game.CanInteract) return;
             if (game.Pointer.Dragging(out Cell from, out Cell to))
             {
