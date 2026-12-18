@@ -27,8 +27,7 @@ namespace HamsterHoard
             Rect last = HoardView.CellRect(Cell.FromIndex(HoardBoard.Count - 1));
             var insert = Rect.MinMaxRect(area.xMin + first.xMin * scaleX, area.yMax - last.yMax * scaleY,
                 area.xMin + last.xMax * scaleX, area.yMax - first.yMin * scaleY);
-            float u = (uv.x + uv.z) * .5f, v = (uv.y + uv.w) * .5f;
-            HoardGiftBoxBackdrop.AddQuad(mesh, insert, new Vector4(u, v, u, v), new Color32(67, 116, 144, 255));
+            HoardGiftBoxBackdrop.AddQuad(mesh, insert, uv, new Color32(62, 111, 139, 255));
 
             for (int i = 0; i < HoardBoard.Count; i++)
             {
@@ -37,13 +36,17 @@ namespace HamsterHoard
                 var bounds = new Rect(area.xMin + cell.xMin * scaleX, area.yMax - cell.yMax * scaleY,
                     cell.width * scaleX, cell.height * scaleY);
                 bool even = (i / HoardBoard.Cols + i % HoardBoard.Cols) % 2 == 0;
-                var paint = even ? color : color * new Color(.80f, .90f, .94f);
+                var paint = even ? color : color * new Color(.91f, .95f, .97f);
                 if (incoming != 0)
                 {
                     bool threatened = (incoming & (1 << (i % HoardBoard.Cols))) != 0;
-                    paint = threatened ? new Color(1f, 1f, .94f, .90f) : new Color(.63f, .78f, .87f, .59f);
+                    paint = threatened ? new Color(1f, 1f, .92f) : new Color(.57f, .78f, .87f);
                 }
-                HoardGiftBoxBackdrop.AddQuad(mesh, bounds, uv, paint);
+                // Sample the corresponding region of the continuous water illustration.
+                float U(float x) => Mathf.Lerp(uv.x, uv.z, x / HoardView.BoardWidth);
+                float V(float y) => Mathf.Lerp(uv.w, uv.y, y / HoardView.BoardHeight);
+                var region = new Vector4(U(cell.xMin), V(cell.yMax), U(cell.xMax), V(cell.yMin));
+                HoardGiftBoxBackdrop.AddQuad(mesh, bounds, region, paint);
             }
         }
     }

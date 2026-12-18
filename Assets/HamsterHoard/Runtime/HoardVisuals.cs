@@ -18,6 +18,9 @@ namespace HamsterHoard
         [FormerlySerializedAs("HamsterHug")] public Sprite HamsterWorried;
         public Sprite HamsterCute, HamsterSleep, HamsterStrict, HamsterSurprised, HamsterHappy, HamsterBigHappy;
         public Sprite FieldMat, Castle, EntryTabClosed, EntryTabOpen, KeyArt;
+        public Sprite Wordmark, Rail, Logbook, FieldGuide, Helm, Leave, Lock, Start;
+        // In Perk enum order, then Neighbor enum order.
+        public Sprite[] Perks, Scouts;
         public Sprite[] Chests;
         [FormerlySerializedAs("MouseRunUp")] public Sprite[] Invaders;
         public AudioClip[] MergeSounds;

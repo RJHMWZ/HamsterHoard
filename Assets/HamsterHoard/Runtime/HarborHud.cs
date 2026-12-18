@@ -34,9 +34,11 @@ namespace HamsterHoard
                 return surface;
             }
 
-            Under(board, "Waterline", new Rect(-5, -2, BoardWidth + 10, BoardHeight + 8), Ink);
-            Under(board, "Brass rail", new Rect(-8, -5, BoardWidth + 16, BoardHeight + 15), Honey);
-            Under(board, "Hull", new Rect(-12, -8, BoardWidth + 24, BoardHeight + 24), Dark);
+            var frame = new Rect(-12, -8, BoardWidth + 24, BoardHeight + 15);
+            Under(board, "Hull", frame, Ink);
+            var rail = Art(board, "Timber rail", frame, view.Art.Rail);
+            rail.preserveAspect = false;
+            rail.transform.SetSiblingIndex(view.FieldMat.transform.GetSiblingIndex() + 1);
             for (int i = 0; i < threats.Length; i++)
             {
                 var column = CellRect(new Cell(0, i));
@@ -163,7 +165,7 @@ namespace HamsterHoard
                 bool visible = planning && arrivals[lane] > 0;
                 threats[lane].enabled = paths[lane].enabled = counts[lane].enabled = visible;
                 if (!visible) continue;
-                threats[lane].sprite = view.Art.Enemy(first[lane]);
+                threats[lane].sprite = view.Art.Scouts[(int)first[lane]];
                 counts[lane].text = "×" + arrivals[lane];
             }
 

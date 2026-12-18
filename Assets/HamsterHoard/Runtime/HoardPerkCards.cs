@@ -11,43 +11,38 @@ namespace HamsterHoard
         const float DealDuration = .29f, DealSpacing = .125f;
         const float ChoiceLift = .13f, DissolveDuration = .47f;
         static readonly int Cut = Shader.PropertyToID("_Cut"), Ember = Shader.PropertyToID("_Ember");
-        static readonly Color Nut = Hex(0xCDEEA3), Berry = Hex(0xB4E9FF), SeedGreen = Hex(0xFFDB7E);
-        static readonly Color Lemon = Hex(0xF3D284), Blue = Hex(0xCDE4D8);
-
         readonly struct Face
         {
             internal readonly string Name, Value, Effect;
-            internal readonly Snack Snack;
-            internal readonly Color Tint;
 
-            internal Face(string name, string value, string effect, Snack snack, Color tint)
-            { Name = name; Value = value; Effect = effect; Snack = snack; Tint = tint; }
+            internal Face(string name, string value, string effect)
+            { Name = name; Value = value; Effect = effect; }
         }
 
+        // Faces and HoardVisuals.Perks both use the serialized Perk order.
         static readonly Face[] Faces =
         {
-            new Face("顺风起航", "+1 步", "每天备战", Snack.SwapBox, Lemon),
-            new Face("星火齐射", "+25%", "海星伤害", Snack.Seed, SeedGreen),
-            new Face("螺旋爆破", "+0.5 格", "红螺溅射半径", Snack.Cookie, Lemon),
-            new Face("寒潮来袭", "+15", "减速百分点", Snack.Jelly, Berry),
-            new Face("尖刺护甲", "+50%", "河豚盾墙耐久", Snack.Walnut, Nut),
-            new Face("抢修灯塔", $"+{HoardGame.RestoreHealth}", "灯塔耐久", Snack.Empty, Berry),
-            new Face("备用步数", "+2 步", "备战步数", Snack.SwapBox, Blue),
-            new Face("额外弹药", "+20%", "海星及红螺伤害", Snack.Seed, Blue),
-            new Face("临时加固", "+50%", "河豚盾墙耐久", Snack.Walnut, Blue)
+            new Face("顺风起航", "+1 步", "每天备战"),
+            new Face("星火齐射", "+25%", "海星伤害"),
+            new Face("螺旋爆破", "+0.5 格", "红螺溅射半径"),
+            new Face("寒潮来袭", "+15", "减速百分点"),
+            new Face("尖刺护甲", "+50%", "河豚盾墙耐久"),
+            new Face("抢修灯塔", $"+{HoardGame.RestoreHealth}", "灯塔耐久"),
+            new Face("备用步数", "+2 步", "备战步数"),
+            new Face("额外弹药", "+20%", "海星及红螺伤害"),
+            new Face("临时加固", "+50%", "河豚盾墙耐久")
         };
 
         sealed class Card
         {
             internal CanvasGroup Motion;
-            internal Image Accent, Medallion, Illustration;
+            internal Image Accent, Illustration;
             internal Text Timing, Title, Value, Effect;
             internal Vector2 Position;
         }
 
         readonly RectTransform tray;
         readonly HoardVisuals art;
-        readonly Image heart;
         readonly Card[] cards = new Card[3];
         readonly Image[] crumbs = new Image[10];
         HoardCardDissolve[] dissolvedLayers;
@@ -63,17 +58,13 @@ namespace HamsterHoard
         {
             var style = view.MenuStyle;
             art = view.Art;
-            heart = view.Hearts[0];
             tray = Rect(parent, "Perk cards", new Rect(24, (Height - 398) * .5f, 552, 398));
-            style.Surface(tray, "Title shadow", new Rect(126, 10, 300, 78), Shade);
-            style.Surface(tray, "Title chocolate rim", new Rect(125, 4, 302, 77), Dark);
-            style.Surface(tray, "Title biscuit", new Rect(128, 7, 296, 71), Honey);
-            style.Surface(tray, "Title icing", new Rect(135, 13, 282, 57), Forest);
+            style.Surface(tray, "Title border", new Rect(125, 4, 302, 77), Ink);
+            style.Surface(tray, "Title brass rim", new Rect(128, 7, 296, 71), Honey);
+            style.Surface(tray, "Title plate", new Rect(132, 11, 288, 63), Forest);
+            style.Surface(tray, "Port stud", new Rect(146, 38, 9, 9), Honey);
+            style.Surface(tray, "Starboard stud", new Rect(397, 38, 9, 9), Honey);
             style.Text(tray, "选择一项补给", new Rect(143, 11, 266, 62), 33, Foam, bold: true);
-            var left = Art(tray, "Seed crest", new Rect(109, 18, 43, 44), art.Seed.Snack);
-            left.rectTransform.localEulerAngles = new Vector3(0, 0, 13);
-            var right = Art(tray, "Cookie crest", new Rect(400, 18, 44, 44), art.Cookie.Snack);
-            right.rectTransform.localEulerAngles = new Vector3(0, 0, -13);
 
             for (int i = 0; i < cards.Length; i++)
             {
@@ -84,9 +75,9 @@ namespace HamsterHoard
                     () => game.Choose(choice));
                 var face = button.transform;
                 Buttons[i] = button;
-                var accent = style.Surface(face, "Timing ribbon", new Rect(35, 18, 96, 32), Lemon);
+                var accent = style.Surface(face, "Timing ribbon", new Rect(35, 18, 96, 32), Mint);
                 var timing = style.Text(accent.transform, "", new Rect(0, 0, 96, 32), 18, Ink, bold: true);
-                var medallion = Art(face, "Illustration seal", new Rect(23, 50, 120, 120), style.Medallion);
+                Art(face, "Porthole", new Rect(23, 50, 120, 120), style.Medallion);
                 var illustration = Art(face, "Perk illustration", new Rect(41, 67, 84, 84), null);
                 var title = style.Text(face, "", new Rect(9, 161, 148, 43), 23, Ink, bold: true);
                 style.Surface(face, "Printed rule", new Rect(24, 205, 118, 2), Hex(0xDFC090));
@@ -94,7 +85,7 @@ namespace HamsterHoard
                 var effect = style.Text(face, "", new Rect(8, 251, 150, 28), 17, Ink);
                 cards[i] = new Card
                 {
-                    Motion = motion, Accent = accent, Medallion = medallion, Illustration = illustration,
+                    Motion = motion, Accent = accent, Illustration = illustration,
                     Timing = timing, Title = title, Value = value, Effect = effect, Position = slot.anchoredPosition
                 };
             }
@@ -121,10 +112,13 @@ namespace HamsterHoard
                 Perk perk = hand[i];
                 Face face = Faces[(int)perk];
                 Card card = cards[i];
-                card.Accent.color = face.Tint;
-                card.Medallion.color = face.Tint;
-                card.Illustration.sprite = perk == Perk.Restore ? heart.sprite : art.Tile(new Tile(face.Snack));
-                card.Timing.text = perk == Perk.Restore ? "立即生效" : perk >= Perk.ReserveSwaps ? "仅次日" : "本局持续";
+                card.Illustration.sprite = art.Perks[(int)perk];
+                (card.Timing.text, card.Accent.color) = perk switch
+                {
+                    Perk.Restore => ("立即生效", Rose),
+                    _ when perk >= Perk.ReserveSwaps => ("仅次日", Honey),
+                    _ => ("本局持续", Mint)
+                };
                 card.Title.text = face.Name;
                 card.Value.text = face.Value;
                 card.Effect.text = face.Effect;

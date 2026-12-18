@@ -7,7 +7,7 @@ namespace HamsterHoard
     {
         const string ArtPath = "Assets/HamsterHoard/Art/";
 
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         void OnPostprocessTexture(Texture2D texture)
         {
@@ -32,7 +32,7 @@ namespace HamsterHoard
                 ArtPath + "RewardChests.png" => (.60f, 1.60f, -.010f, .004f),
                 ArtPath + "EnemyMouse.png" => (.53f, 1.20f, 0f, 0f),
                 ArtPath + "HamsterExpressions.png" => (.40f, 1.10f, -.006f, 0f),
-                ArtPath + "HeartIcon.png" or ArtPath + "MoveBadge.png" or ArtPath + "MouseBurrow.png"
+                ArtPath + "MoveBadge.png" or ArtPath + "MouseBurrow.png"
                     => (.37f, 1.15f, 0f, 0f),
                 _ => default
             };

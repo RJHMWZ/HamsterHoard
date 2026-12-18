@@ -1,0 +1,10 @@
+{
+  "name": "beacon-port-art",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "preview": "node render.js",
+    "export": "node render.js --install"
+  },
+  "devDependencies": { "@resvg/resvg-js": "2.6.2" }
+}

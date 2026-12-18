@@ -1016,8 +1016,17 @@ namespace HamsterHoard
 
         void RequireProjectSprites()
         {
+            var art = game.View.Art;
+            Require(art.Wordmark && art.Rail && art.Start && art.Logbook && art.FieldGuide && art.Helm &&
+                    art.Leave && art.Lock && art.Perks.Length == Enum.GetValues(typeof(Perk)).Length &&
+                    art.Scouts.Length == art.Invaders.Length, "Harbor art and icon bindings");
+            var icons = new HashSet<Sprite>();
+            foreach (var mark in art.Perks)
+                Require(mark && icons.Add(mark), "Perk illustrations must be present and distinct");
+            foreach (var mark in art.Scouts)
+                Require(mark && icons.Add(mark), "Scout portraits must be present and distinct");
             var textures = new HashSet<string> { "Lagoon", "Captain", "Tide", "HighSea", "Wake", "Surge",
-                "Beacon", "HeartIcon", "Rounded panel", "Illustration medallion" };
+                "Beacon", "Wordmark", "Rail", "Insignia", "HeartIcon", "Rounded panel", "Illustration medallion" };
             Require(game.View.FieldMat.sprite.texture.name == "Lagoon" && game.View.Castle.sprite.texture.name == "Captain" &&
                 game.View.Art.Invaders[0].name == "Ink" && game.View.Art.Seed.Snack.name == "Star0",
                 "Board, port, enemies and resources use the new atlases");

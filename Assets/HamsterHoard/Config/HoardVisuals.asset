@@ -49,6 +49,29 @@ MonoBehaviour:
   EntryTabOpen: {fileID: 21300000, guid: 266e4ec5f9a5517689d186d88cb3400c, type: 3}
   Castle: {fileID: 21300034, guid: bf9543852d1d5bc09b45f2382799f3b6, type: 3}
   KeyArt: {fileID: 21300000, guid: 0ca6ff854e16516180da9b28dc83d52c, type: 3}
+  Wordmark: {fileID: 21300000, guid: a671ba9c0416afbb6bb514a495a3dd31, type: 3}
+  Rail: {fileID: 21300000, guid: e161c1846ef51174ee1d55494ce2f167, type: 3}
+  Logbook: {fileID: 21300028, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  FieldGuide: {fileID: 21300030, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  Helm: {fileID: 21300032, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  Leave: {fileID: 21300034, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  Lock: {fileID: 21300036, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  Start: {fileID: 21300038, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  Perks:
+  - {fileID: 21300010, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300012, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300014, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300016, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300018, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300020, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300022, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300024, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300026, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  Scouts:
+  - {fileID: 21300040, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300042, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300044, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
+  - {fileID: 21300046, guid: a1f7caffa8855b9807e14c487d541271, type: 3}
   Chests:
   - {fileID: 21300042, guid: 28696048bc0b5045bf12a972d566d683, type: 3}
   - {fileID: 21300044, guid: 28696048bc0b5045bf12a972d566d683, type: 3}

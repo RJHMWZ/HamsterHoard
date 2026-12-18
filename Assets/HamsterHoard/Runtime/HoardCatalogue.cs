@@ -9,10 +9,9 @@ namespace HamsterHoard
     internal sealed class HoardCatalogue
     {
         const float BookWidth = 544, BookHeight = 650, TabWidth = 74, TabSpacing = 82, TabHeight = 99;
-        static readonly Color Cocoa = Hex(0x0B3150), BurntSugar = Hex(0x156181), Crust = Hex(0xF1943E);
-        static readonly Color Sheet = Hex(0xFBF9ED), Gilding = Hex(0xFFDD83), Rule = Hex(0xA7C8CD);
+        static readonly Color Brass = Hex(0xD89342), Rule = Hex(0xA7C8CD);
         static readonly Color Faded = Hex(0x356079);
-        static readonly Color Uncollected = new Color(.70f, .64f, .54f, .61f);
+        static readonly Color Silhouette = new Color(0, 0, 0, .38f);
         static readonly Color[] Washes = { Hex(0xFFE9A0), Hex(0xFFB9A4), Hex(0xAEEAFF), Hex(0xCCED92), Hex(0xDFCAFF) };
         static readonly string[] Tabs = { "海星", "红螺", "冰晶", "河豚", "宝箱" };
         static readonly string[] Names = { "海星连发炮", "红螺侧射炮", "冰晶减速阵", "河豚盾墙", "步数宝箱" };
@@ -40,7 +39,7 @@ namespace HamsterHoard
         readonly RectTransform book, strip;
         readonly HoardCatalogueIndex index;
         readonly CanvasGroup bookInk, illustration;
-        readonly Image featured, medallion;
+        readonly Image featured;
         readonly Text name, note, tierHeading;
         readonly Text[] headings = new Text[4];
         readonly Entry[] entries = new Entry[Tabs.Length];
@@ -58,7 +57,7 @@ namespace HamsterHoard
         sealed class Tier
         {
             public RectTransform Row;
-            public Image Icon;
+            public Image Icon, Lock;
             public Text Name, Locked;
             public readonly Text[] Values = new Text[4];
         }
@@ -73,14 +72,14 @@ namespace HamsterHoard
             this.game = game;
             art = view.Art;
             style = view.MenuStyle;
-            book = Rect(parent, "Snack guide book", new Rect((Width - BookWidth) * .5f, (Height - BookHeight) * .5f,
+            book = Rect(parent, "Harbor logbook", new Rect((Width - BookWidth) * .5f, (Height - BookHeight) * .5f,
                 BookWidth, BookHeight));
             bookInk = book.gameObject.AddComponent<CanvasGroup>();
             DrawBinding();
 
-            style.Text(book, "守塔图鉴", new Rect(51, 27, 250, 61), 38, Cocoa, TextAnchor.MiddleLeft, true);
+            style.Text(book, "守塔图鉴", new Rect(51, 27, 250, 61), 38, Ink, TextAnchor.MiddleLeft, true);
             Close = style.Button(book, "关闭图鉴", new Rect(470, 33, 46, 46), Honey, game.ToggleCodex);
-            style.Text(Close.transform, "×", new Rect(0, 0, 46, 42), 30, Cocoa, bold: true);
+            style.Text(Close.transform, "×", new Rect(0, 0, 46, 42), 30, Ink, bold: true);
 
             style.Surface(book, "Index crease", new Rect(48, 200, 463, 2), Rule);
             var viewport = Rect(book, "Index viewport", new Rect(77, 105, 408, TabHeight));
@@ -97,9 +96,9 @@ namespace HamsterHoard
 
             var artBox = Rect(book, "Illustrated specimen", new Rect(53, 228, 171, 171));
             illustration = artBox.gameObject.AddComponent<CanvasGroup>();
-            medallion = Art(artBox, "Printed medallion", new Rect(0, 0, 171, 171), style.Medallion);
+            Art(artBox, "Porthole", new Rect(0, 0, 171, 171), style.Medallion);
             featured = Art(artBox, "Featured device", new Rect(23, 23, 125, 125), null);
-            name = style.Text(book, "", new Rect(245, 240, 258, 58), 33, Cocoa, TextAnchor.MiddleLeft, true);
+            name = style.Text(book, "", new Rect(245, 240, 258, 58), 33, Ink, TextAnchor.MiddleLeft, true);
             note = style.Text(book, "", new Rect(246, 306, 251, 67), 22, Faded, TextAnchor.UpperLeft);
             note.horizontalOverflow = HorizontalWrapMode.Wrap;
             note.lineSpacing = 1.1f;
@@ -115,18 +114,18 @@ namespace HamsterHoard
 
         void DrawBinding()
         {
-            style.Surface(book, "Book shadow", new Rect(0, 15, 544, 645), new Color(.12f, .06f, .035f, .4f));
-            style.Surface(book, "Cocoa cover", new Rect(0, 0, 544, 650), Cocoa);
-            style.Surface(book, "Caramel cover", new Rect(4, 4, 536, 642), BurntSugar);
-            style.Surface(book, "Page edges", new Rect(26, 10, 508, 629), Crust);
-            style.Surface(book, "Second sheet", new Rect(27, 10, 504, 625), Gilding);
-            style.Surface(book, "Recipe paper", new Rect(29, 10, 501, 620), Sheet);
+            style.Surface(book, "Book shadow", new Rect(0, 12, 544, 645), Shade);
+            style.Surface(book, "Cover outline", new Rect(0, 0, 544, 650), Ink);
+            style.Surface(book, "Cloth cover", new Rect(4, 4, 536, 642), Forest);
+            style.Surface(book, "Page edges", new Rect(26, 10, 508, 629), Brass);
+            style.Surface(book, "Second sheet", new Rect(27, 10, 504, 625), Honey);
+            style.Surface(book, "Log paper", new Rect(29, 10, 501, 620), Foam);
             style.Surface(book, "Paper near binding", new Rect(30, 18, 8, 601), Hex(0xE6C28E));
             for (int y = 62; y < 622; y += 121)
             {
-                style.Surface(book, "Binding hole", new Rect(25, y - 3, 16, 18), Cocoa);
-                style.Surface(book, "Copper loop", new Rect(9, y, 29, 11), Crust);
-                style.Surface(book, "Copper highlight", new Rect(10, y + 1, 24, 3), Gilding);
+                style.Surface(book, "Binding hole", new Rect(25, y - 3, 16, 18), Ink);
+                style.Surface(book, "Brass loop", new Rect(9, y, 29, 11), Brass);
+                style.Surface(book, "Brass highlight", new Rect(10, y + 1, 24, 3), Honey);
             }
         }
 
@@ -142,11 +141,11 @@ namespace HamsterHoard
 
         Button BuildArrow(int direction, float x, string label)
         {
-            var button = style.Button(book, label, new Rect(x, 116, 37, 66), Gilding, () => Step(direction), flat: true);
+            var button = style.Button(book, label, new Rect(x, 116, 37, 66), Honey, () => Step(direction), flat: true);
             var chevron = Rect(button.transform, "Ink chevron", new Rect(7, 19, 23, 24));
             chevron.localEulerAngles = new Vector3(0, 0, direction < 0 ? 180 : 0);
-            var upper = style.Surface(chevron, "Upper stroke", new Rect(5, 6, 14, 5), Cocoa);
-            var lower = style.Surface(chevron, "Lower stroke", new Rect(5, 13, 14, 5), Cocoa);
+            var upper = style.Surface(chevron, "Upper stroke", new Rect(5, 6, 14, 5), Ink);
+            var lower = style.Surface(chevron, "Lower stroke", new Rect(5, 13, 14, 5), Ink);
             upper.rectTransform.localEulerAngles = new Vector3(0, 0, -45);
             lower.rectTransform.localEulerAngles = new Vector3(0, 0, 45);
             return button;
@@ -154,17 +153,18 @@ namespace HamsterHoard
 
         void BuildTier(int index)
         {
-            var row = Rect(book, "Recipe tier " + (index + 1), new Rect(48, 468, 463, 38));
-            style.Surface(row, "Pencil rule", new Rect(0, 37, 463, 1), Gilding);
+            var row = Rect(book, "Device tier " + (index + 1), new Rect(48, 468, 463, 38));
+            style.Surface(row, "Pencil rule", new Rect(0, 37, 463, 1), Rule);
             var tier = new Tier
             {
                 Row = row,
                 Icon = Art(row, "Tier device", new Rect(2, 3, 32, 32), null),
-                Name = style.Text(row, "", new Rect(42, 0, 106, 38), 19, Cocoa, TextAnchor.MiddleLeft, true),
-                Locked = style.Text(row, "未解锁", new Rect(151, 0, 312, 38), 19, Faded)
+                Name = style.Text(row, "", new Rect(42, 0, 106, 38), 19, Ink, TextAnchor.MiddleLeft, true),
+                Lock = Art(row, "Tier lock", new Rect(265, 8, 21, 21), art.Lock),
+                Locked = style.Text(row, "未解锁", new Rect(293, 0, 120, 38), 19, Faded, TextAnchor.MiddleLeft)
             };
             for (int i = 0; i < tier.Values.Length; i++)
-                tier.Values[i] = style.Text(row, "", new Rect(0, 0, 75, 38), 20, Cocoa);
+                tier.Values[i] = style.Text(row, "", new Rect(0, 0, 75, 38), 20, Ink);
             tiers[index] = tier;
         }
 
@@ -211,19 +211,18 @@ namespace HamsterHoard
                 int level = game.UnlockedLevel(kind);
                 bool selected = i == selection;
                 var entry = entries[i];
-                entry.Button.targetGraphic.color = selected ? Washes[i] : Sheet;
+                entry.Button.targetGraphic.color = selected ? Washes[i] : Foam;
                 entry.Icon.sprite = art.Tile(new Tile(kind, level));
-                entry.Icon.color = level > 0 || kind == Snack.SwapBox ? Color.white : Uncollected;
-                entry.Name.color = selected ? Cocoa : Faded;
+                entry.Icon.color = level > 0 || kind == Snack.SwapBox ? Color.white : Silhouette;
+                entry.Name.color = selected ? Ink : Faded;
                 entry.Bookmark.enabled = selected;
             }
 
             var selectedKind = (Snack)(selection + 1);
             int highest = game.UnlockedLevel(selectedKind);
             bool chest = selectedKind == Snack.SwapBox;
-            featured.sprite = art.Tile(new Tile(selectedKind, highest));
-            featured.color = highest > 0 || chest ? Color.white : Uncollected;
-            medallion.color = Washes[selection];
+            featured.sprite = art.Tile(new Tile(selectedKind, chest ? highest : Mathf.Max(1, highest)));
+            featured.color = highest > 0 || chest ? Color.white : Silhouette;
             name.text = Names[selection];
             note.text = Notes[selection];
             tierHeading.text = chest ? "宝箱" : "等级";
@@ -247,11 +246,11 @@ namespace HamsterHoard
                 PlaceUiRect(tier.Row, new Rect(48, 466 + i * (chest ? 38 : 47), 463, 38));
                 int level = chest ? i : i + 1;
                 bool found = level <= highest;
-                var tile = new Tile(selectedKind, found ? level : 0);
+                var tile = new Tile(selectedKind, level);
                 tier.Name.text = chest ? ChestTiers[level] : $"等级 {level}";
                 tier.Icon.sprite = art.Tile(tile);
-                tier.Icon.color = found ? Color.white : Uncollected;
-                tier.Locked.enabled = !found;
+                tier.Icon.color = found ? Color.white : Silhouette;
+                tier.Lock.enabled = tier.Locked.enabled = !found;
                 string[] values = found ? ReadValues(tile) : null;
                 for (int column = 0; column < tier.Values.Length; column++)
                 {

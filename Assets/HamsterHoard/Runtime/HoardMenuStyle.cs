@@ -56,10 +56,10 @@ namespace HamsterHoard
 
     internal sealed class HoardMenuStyle : IDisposable
     {
-        internal static readonly Color Ink = Hex(0x092E49), Dark = Hex(0x104260), Toast = Hex(0x3885A2);
-        internal static readonly Color Honey = Hex(0xFFD05A), Paper = Hex(0xF9F6E6), Foam = Hex(0xFFFEF5);
-        internal static readonly Color Mint = Hex(0xA2F3E5), Rose = Hex(0xFFB78A), Forest = Hex(0x096986);
-        internal static readonly Color Shade = new Color(.01f, .08f, .17f, .38f);
+        internal static readonly Color Ink = Hex(0x17354A), Dark = Hex(0x20516A), Toast = Hex(0x4D92A0);
+        internal static readonly Color Honey = Hex(0xFFD06B), Paper = Hex(0xFFF4DA), Foam = Hex(0xFFFCED);
+        internal static readonly Color Mint = Hex(0x9EE3CD), Rose = Hex(0xFFAC84), Forest = Hex(0x166977);
+        internal static readonly Color Shade = new Color(.03f, .13f, .19f, .28f);
         readonly Font font;
         readonly HoardAudio audio;
         readonly Sprite panelSprite;
@@ -125,12 +125,11 @@ namespace HamsterHoard
             var root = Rect(parent, name, bounds);
             if (!flat)
             {
-                Surface(root, "Pressed wafer shadow", new Rect(0, 5, w, h), Shade);
-                Surface(root, "Cocoa outline", new Rect(0, 0, w, h), Dark);
-                Surface(root, "Lower edge", new Rect(2, 2, w - 4, h - 4),
-                    color == Honey ? Hex(0xED8B25) : Toast);
+                Surface(root, "Navy outline", new Rect(0, 0, w, h), Ink);
+                Surface(root, "Lower edge", new Rect(3, 3, w - 6, h - 6),
+                    color == Honey ? Hex(0xDC9141) : color == Forest ? Dark : Toast);
             }
-            var top = Surface(root, "Icing", new Rect(3, 3, w - 6, h - 9), color);
+            var top = Surface(root, "Button face", new Rect(3, 3, w - 6, h - 9), color);
             top.raycastTarget = true;
             var button = root.gameObject.AddComponent<HoardMenuButton>();
             button.targetGraphic = top;
@@ -171,7 +170,7 @@ namespace HamsterHoard
                 layer.offsetMin = lowerInset;
                 layer.offsetMax = -upperInset;
             }
-            Layer("Ground shadow", new Vector2(-3, -15), new Vector2(-3, 13), Shade);
+            Layer("Ground shadow", new Vector2(0, -8), new Vector2(0, 8), Shade);
             Layer("Navy shell", Vector2.zero, Vector2.zero, Ink);
             Layer("Brass rim", new Vector2(3, 5), new Vector2(3, 3), Honey);
             Layer("Paper", new Vector2(7, 10), new Vector2(7, 7), Paper);
@@ -202,21 +201,21 @@ namespace HamsterHoard
         static Sprite MakeMedallion()
         {
             const int size = 128;
-            const float dotStep = Mathf.PI * 2f / 40;
+            // Fold the four diagonal bolts into one quadrant. Keep the brass and
+            // navy rim untinted so every illustration uses the same porthole.
+            var bolt = new Vector2(38, 38);
+            Color glass = Hex(0xDDF1E9);
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                var point = new Vector2(x + .5f - size * .5f, y + .5f - size * .5f);
-                float radius = point.magnitude, angle = Mathf.Atan2(point.y, point.x);
-                float edge = 59 + 1.5f * Mathf.Cos(16 * angle);
-                float dotAngle = Mathf.Round(angle / dotStep) * dotStep;
-                var dot = new Vector2(Mathf.Cos(dotAngle), Mathf.Sin(dotAngle)) * 53.5f;
-                float stroke = Mathf.Max(Mathf.Clamp01(radius - edge + 2), Mathf.Clamp01(1.5f - (point - dot).magnitude));
-                byte ink = (byte)Mathf.RoundToInt(Mathf.Lerp(255, 140, stroke));
-                byte opacity = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(edge - radius + .5f) *
-                    Mathf.Lerp(.43f, .9f, Mathf.Max(stroke, Mathf.Clamp01((radius - 47) * .65f))));
-                pixels[y * size + x] = new Color32(ink, ink, ink, opacity);
+                var point = new Vector2(Mathf.Abs(x + .5f - size * .5f), Mathf.Abs(y + .5f - size * .5f));
+                float radius = point.magnitude;
+                Color pixel = Color.Lerp(glass, Ink, radius - 47.5f);
+                pixel = Color.Lerp(pixel, Honey, radius - 49.5f);
+                pixel = Color.Lerp(pixel, Ink, Mathf.Max(radius - 56.5f, 2.4f - (point - bolt).magnitude));
+                pixel.a = Mathf.Clamp01(60.5f - radius);
+                pixels[y * size + x] = pixel;
             }
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             { name = "Illustration medallion", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
