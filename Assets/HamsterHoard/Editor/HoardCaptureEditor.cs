@@ -44,7 +44,7 @@ namespace HamsterHoard
                 var scene = EditorSceneManager.GetActiveScene();
                 if (scene.path != "Assets/HamsterHoard/Scenes/HamsterHoard.unity" || scene.isDirty)
                     throw new InvalidOperationException("Open saved HamsterHoard before running pilot.");
-                int index = SelectSize(mode == "narrow" || mode == "endless" || mode.EndsWith("-narrow", StringComparison.Ordinal) ? "1080x2362" : "手机3");
+                int index = SelectSize(HoardCapturePilot.Resolution(mode));
                 SessionState.SetInt("HoardPilotOriginalGameView", index);
                 File.WriteAllText(Work + ".mode", mode);
                 launching = mode;
@@ -61,11 +61,11 @@ namespace HamsterHoard
             {
                 File.Delete(Work + ".mode");
                 int index = SessionState.GetInt("HoardPilotOriginalGameView", -1);
-                if (index >= 0) SelectSize(null, index);
+                if (index >= 0) SelectSize(default, index);
             }
         }
 
-        static int SelectSize(string text, int restore = -1)
+        static int SelectSize(Vector2Int size, int restore = -1)
         {
             var asm = typeof(EditorWindow).Assembly;
             var editorType = asm.GetType("UnityEditor.GameView");
@@ -73,13 +73,32 @@ namespace HamsterHoard
             var singleton = typeof(ScriptableSingleton<>).MakeGenericType(sizesType);
             var sizes = singleton.GetProperty("instance").GetValue(null);
             var group = sizesType.GetMethod("GetGroup").Invoke(sizes, new[] { Enum.Parse(asm.GetType("UnityEditor.GameViewSizeGroupType"), "Standalone") });
-            string[] labels = (string[])group.GetType().GetMethod("GetDisplayTexts").Invoke(group, null);
-            int index = text == null ? restore : Array.FindIndex(labels, s => s.Contains(text));
-            if (index < 0) throw new InvalidOperationException("Missing resolution preset " + text);
+            var type = group.GetType();
+            int index = restore;
+            if (restore < 0)
+            {
+                string[] labels = (string[])type.GetMethod("GetDisplayTexts").Invoke(group, null);
+                index = Array.FindIndex(labels, s => s.Replace(" ", "").Contains($"{size.x}x{size.y}"));
+                if (index < 0)
+                {
+                    var fixedSize = Enum.Parse(asm.GetType("UnityEditor.GameViewSizeType"), "FixedResolution");
+                    var preset = Activator.CreateInstance(asm.GetType("UnityEditor.GameViewSize"),
+                        new object[] { fixedSize, size.x, size.y, "Hoard test" });
+                    type.GetMethod("AddCustomSize").Invoke(group, new[] { preset });
+                    index = labels.Length;
+                    SessionState.SetInt("HoardTemporarySize", index);
+                }
+            }
             var window = EditorWindow.GetWindow(editorType);
             var property = editorType.GetProperty("selectedSizeIndex", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             int previous = (int)property.GetValue(window);
             property.SetValue(window, index);
+            int temporary = SessionState.GetInt("HoardTemporarySize", -1);
+            if (restore >= 0 && temporary >= 0)
+            {
+                SessionState.EraseInt("HoardTemporarySize");
+                type.GetMethod("RemoveCustomSize").Invoke(group, new object[] { temporary });
+            }
             window.Focus();
             window.Repaint();
             return previous;

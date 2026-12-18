@@ -9,7 +9,7 @@ namespace HamsterHoard
 {
     internal sealed class HoardMenuButton : Button
     {
-        bool held;
+        bool held, hovered;
         float pulseUntil;
 
         public override void OnPointerDown(PointerEventData eventData)
@@ -24,17 +24,23 @@ namespace HamsterHoard
             held = false;
         }
 
+        public override void OnPointerEnter(PointerEventData eventData)
+        {
+            base.OnPointerEnter(eventData);
+            hovered = true;
+        }
+
         public override void OnPointerExit(PointerEventData eventData)
         {
             base.OnPointerExit(eventData);
-            held = false;
+            held = hovered = false;
         }
 
         internal void Pulse() => pulseUntil = Time.unscaledTime + .12f;
 
         void Update()
         {
-            float scale = IsInteractable() && (held || Time.unscaledTime < pulseUntil) ? .95f : 1;
+            float scale = !IsInteractable() ? 1 : held || Time.unscaledTime < pulseUntil ? .95f : hovered ? 1.035f : 1;
             transform.localScale = Vector3.Lerp(transform.localScale, Vector3.one * scale,
                 1 - Mathf.Exp(-22 * Time.unscaledDeltaTime));
         }
@@ -42,7 +48,7 @@ namespace HamsterHoard
         protected override void OnDisable()
         {
             base.OnDisable();
-            held = false;
+            held = hovered = false;
             pulseUntil = 0;
             transform.localScale = Vector3.one;
         }

@@ -179,6 +179,7 @@ namespace HamsterHoard
         void OnDestroy()
         {
             Panels?.Dispose();
+            Audio?.Dispose();
             MenuStyle?.Dispose();
             DestroyGeneratedSprite(MergeRing);
             DestroyGeneratedSprite(JumpShadow);
@@ -270,6 +271,7 @@ namespace HamsterHoard
         {
             lastBoardActivity = Clock;
             Pieces[cell.Index].SetMirrored(facesLeft);
+            Audio.Snap();
         }
 
         void DrawChestLabel(int i, Tile tile)
@@ -285,6 +287,7 @@ namespace HamsterHoard
 
         public void AnimateChestOpen(Cell cell, Tile tile)
         {
+            Audio.Reward();
             lastBoardActivity = Clock;
             Vector2 at = Center(cell.Col, cell.Row);
             Animate(Art.Tile(tile), at, at + Vector2.up * 13, SnackSize, .25f, 1, .93f, fade: true);
@@ -495,6 +498,7 @@ namespace HamsterHoard
 
         public void AnimateSwap(Cell a, Cell b, Tile oldA, Tile oldB)
         {
+            Audio.Slide();
             Pieces[a.Index].gameObject.SetActive(false);
             Pieces[b.Index].gameObject.SetActive(false);
             Slide(oldA, a, b, .16f, 1);
@@ -779,6 +783,7 @@ namespace HamsterHoard
             Vector2 at = guest == null ? Center(shot.X, shot.Y) + Vector2.up * 5 :
                 GuestFoot(guest.Lane, guest.Y) + Vector2.up * (22 + GuestLift(guest, game.Battle.Time));
             Scatter(shot.Kind, at);
+            Audio.Hit();
         }
 
         public void BreakWall(Cell cell) => Scatter(Snack.Walnut, Foot(cell) + Vector2.up * 22);
@@ -804,6 +809,7 @@ namespace HamsterHoard
         public void CastleHit()
         {
             lastCastleHit = Clock;
+            Audio.Damage(game.CastleHealth == 0);
             Audio.Pulse();
         }
 

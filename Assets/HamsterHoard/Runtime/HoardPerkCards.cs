@@ -106,6 +106,8 @@ namespace HamsterHoard
             tray.gameObject.SetActive(false);
         }
 
+        internal void LayoutDesktop(bool wide) => tray.localScale = Vector3.one * (wide ? 1.24f : 1);
+
         internal void Draw(Perk[] visibleHand)
         {
             if (visibleHand == hand) return;

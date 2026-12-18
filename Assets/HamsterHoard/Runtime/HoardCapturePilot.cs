@@ -50,10 +50,15 @@ namespace HamsterHoard
             File.WriteAllText(Work + "." + mode + ".result", result + "\n" + Screen.width + "x" + Screen.height);
         }
 
-        IEnumerator Run(string mode)
+        public static Vector2Int Resolution(string mode)
         {
             int height = mode == "narrow" || mode == "endless" || mode.EndsWith("-narrow", StringComparison.Ordinal) ? 2362 : 1920;
-            Require(Screen.width == 1080 && Screen.height == height, "Game View preset");
+            return new Vector2Int(1080, height);
+        }
+
+        IEnumerator Run(string mode)
+        {
+            Require(new Vector2Int(Screen.width, Screen.height) == Resolution(mode), "Game View preset");
             Require(game.Phase == HoardPhase.Home && game.View.Home.activeSelf, "Normal scene entrance");
             Require(!game.View.MainMenu.StartButton.IsInteractable(), "The home menu is locked during the startup opening");
             var startup = WaitForTransition();

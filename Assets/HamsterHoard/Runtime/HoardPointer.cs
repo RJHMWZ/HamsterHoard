@@ -25,6 +25,16 @@ namespace HamsterHoard
                 ? target : (Cell?)null);
         }
 
+        internal bool Dragging(out Cell from, out Cell to)
+        {
+            from = source;
+            to = source;
+            if (!owner.HasValue || owner.Value >= 0) return false;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(Game.View.BoardRoot, Input.mousePosition, null, out var point);
+            to = Destination(point);
+            return true;
+        }
+
         public void OnPointerDown(PointerEventData input)
         {
             if (owner.HasValue || !Game.CanTapBoard || input.button != PointerEventData.InputButton.Left) return;

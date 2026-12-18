@@ -416,6 +416,7 @@ namespace HamsterHoard
 
         void WaveFinished()
         {
+            View.Audio.Victory();
             Pointer.ResetGesture();
             Battle = null;
             View.ClearBattle();
