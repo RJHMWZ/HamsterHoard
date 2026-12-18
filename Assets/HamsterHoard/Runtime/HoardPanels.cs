@@ -7,9 +7,9 @@ namespace HamsterHoard
 {
     internal sealed class HoardPanels
     {
-        static readonly Color Ink = Hex(0x283D32), Muted = Hex(0x59695D), Forest = Hex(0x284A3B);
-        static readonly Color Paper = Hex(0xFFF8E9), Linen = Hex(0xF4E8D4), Border = Hex(0xDBC8AA);
-        static readonly Color Sage = Hex(0xDFEADB), Peach = Hex(0xF9DFC0);
+        static readonly Color Ink = Hex(0x0B3150), Muted = Hex(0x386780), Forest = Hex(0x096986);
+        static readonly Color Paper = Hex(0xFFFBED), Linen = Hex(0xE4F5F8), Border = Hex(0x7BADC2);
+        static readonly Color Sage = Hex(0xAEF1DF), Peach = Hex(0xFFD576);
         readonly Font font;
         readonly HoardVisuals art;
         readonly RectTransform overlay, menu;
@@ -33,16 +33,14 @@ namespace HamsterHoard
             art = view.Art;
             if (!PanelShape) PanelShape = MakePanelShape();
 
-            Round(view.Pause.image, Linen);
-            OpenCatalogue = Action(view.Hud.transform, "图鉴", new Rect(103, 45, 70, 44), Linen, game.ToggleCodex, 19);
-            DayLabel = Label(view.Hud.transform, "", new Rect(90, 94, 420, 40), 24, Paper, TextAnchor.MiddleCenter, true);
-            var dayOutline = DayLabel.gameObject.AddComponent<Outline>();
-            dayOutline.effectColor = Hex(0x67152A);
+            Round(view.Pause.image, Ink);
+            OpenCatalogue = Action(view.Hud.transform, "图鉴", new Rect(418, 23, 85, 66), Linen, game.ToggleCodex, 23);
+            DayLabel = Label(view.Hud.transform, "", new Rect(24, 23, 166, 66), 29, Paper, TextAnchor.MiddleCenter, true);
 
             overlay = Place(view.Stage, "Game panels", new Rect(0, 0, Width, Height));
             // The dimmer extends past the safe-area canvas, while the panels stay within it.
             Image shade = Surface(overlay, "Backdrop", new Rect(-Width, -Height, Width * 3, Height * 3),
-                new Color(.075f, .13f, .102f, .73f), false);
+                new Color(.015f, .09f, .16f, .73f), false);
             shade.raycastTarget = true;
 
             menu = Panel(overlay, "Pause and results", 466, 428);
@@ -52,7 +50,7 @@ namespace HamsterHoard
             menuStatus = Label(menu, "", new Rect(30, 185, 406, 31), 20, Muted, TextAnchor.MiddleCenter);
             Surface(menu, "Divider", new Rect(34, 231, 398, 2), Border, false);
             Continue = Action(menu, "继续游戏", new Rect(34, 250, 398, 64), Forest, game.TogglePause, 24);
-            pauseCatalogue = Action(menu, "道具图鉴", new Rect(34, 332, 193, 58), Sage, game.ToggleCodex);
+            pauseCatalogue = Action(menu, "守塔图鉴", new Rect(34, 332, 193, 58), Sage, game.ToggleCodex);
             Restart = CreateButton(menu, "Restart", new Rect(239, 332, 193, 58), Linen, () => game.Restart(false));
             restartText = Label(Restart.transform, "重新开始", new Rect(0, 0, 193, 58), 21, Ink, TextAnchor.MiddleCenter, true);
             returnHome = Action(menu, "主菜单", new Rect(239, 332, 193, 58), Linen, game.ReturnHome);
@@ -78,9 +76,9 @@ namespace HamsterHoard
             if (showMenu)
             {
                 menuIcon.sprite = state.Paused ? art.HamsterIdle : art.HamsterWorried;
-                menuTitle.text = state.Paused ? "暂停" : "城堡失守";
+                menuTitle.text = state.Paused ? "暂停" : "灯塔失守";
                 menuStatus.text = state.Paused
-                    ? $"{DayLabel.text}    ·    城堡 {state.CastleHealth} / {HoardGame.CastleMaxHealth}"
+                    ? $"{DayLabel.text}    ·    灯塔 {state.CastleHealth} / {HoardGame.CastleMaxHealth}"
                     : $"守住 {state.WaveIndex} 天    ·    纪录 {state.BestWave} 天";
                 Continue.gameObject.SetActive(state.Paused);
                 Layout(Restart.GetComponent<RectTransform>(), state.Paused ? new Rect(170, 332, 126, 58) : new Rect(34, 250, 398, 64));
@@ -160,7 +158,7 @@ namespace HamsterHoard
             var text = Place(parent, "Label", bounds).gameObject.AddComponent<Text>();
             text.font = font;
             text.fontSize = size;
-            text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            text.fontStyle = bold && size >= 32 ? FontStyle.Bold : FontStyle.Normal;
             text.alignment = alignment;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.color = color;

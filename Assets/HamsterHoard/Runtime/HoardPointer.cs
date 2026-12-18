@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 
 namespace HamsterHoard
 {
-    public class HoardPointer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    public class HoardPointer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
     {
         public HoardGame Game;
         int? owner;
@@ -11,7 +11,19 @@ namespace HamsterHoard
         Cell source;
         const float DragDistance = .24f;
 
-        public void ResetGesture() => owner = null;
+        public void ResetGesture()
+        {
+            owner = null;
+            Game.View.Harbor?.Point(null);
+        }
+
+        public void OnDrag(PointerEventData input)
+        {
+            if (owner != input.pointerId || !Game.CanInteract || !Local(input, out var local)) return;
+            Cell target = Destination(local);
+            Game.View.Harbor.Point(source, HoardView.CellAt(local).Valid && Game.Board.CanSwap(source, target)
+                ? target : (Cell?)null);
+        }
 
         public void OnPointerDown(PointerEventData input)
         {
@@ -20,12 +32,13 @@ namespace HamsterHoard
             source = HoardView.CellAt(origin);
             if (!source.Valid || (!Game.CanUseBoard && !Game.Board[source].IsCookieLauncher)) return;
             owner = input.pointerId;
+            Game.View.Harbor.Point(source);
         }
 
         public void OnPointerUp(PointerEventData input)
         {
             if (owner != input.pointerId) return;
-            owner = null;
+            ResetGesture();
             if (!Game.CanTapBoard || Canceled(input.pointerId) || !Local(input, out Vector2 local)) return;
             Cell target = Destination(local);
             Cell released = HoardView.CellAt(local);

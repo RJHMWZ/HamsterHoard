@@ -15,18 +15,20 @@ namespace HamsterHoard
         readonly HoardAudio audio;
         readonly HoardMenuStyle style;
         readonly CanvasGroup actions, slots, settings, exit;
-        readonly Image dimmer, hamster;
-        readonly RectTransform slotContent, floatLeft, floatRight;
-        readonly Vector2 floatLeftStart, floatRightStart, hamsterStart;
+        readonly Image dimmer;
+        readonly RectTransform slotContent, poster;
+        readonly Image matte;
+        readonly RawImage sky, waves;
+        readonly Text primaryText;
         readonly SlotRow[] slotRows = new SlotRow[HoardSaveStore.Slots];
         readonly Text slotsTitle, slotsNote, record;
-        readonly Button startFromEmpty, continueFromFull;
+        readonly Button newVoyage, continueFromFull;
         readonly Slider musicSlider, effectsSlider;
         readonly Toggle vibrationToggle;
         CanvasGroup panel;
         bool closing, newRun;
         int displayedRecord = -1;
-        float lifetime, fade;
+        float fade;
 
         sealed class SlotRow
         {
@@ -55,47 +57,40 @@ namespace HamsterHoard
             Transform home = view.Home.transform;
             foreach (Transform child in home) child.gameObject.SetActive(false);
 
-            var hero = HoardMenuStyle.Rect(home, "Cookie castle showcase", new Rect(0, 0, Width, Height));
-            style.Surface(hero, "Title biscuit shadow", new Rect(76, 105, 448, 171), Shade);
-            style.Surface(hero, "Title cocoa outline", new Rect(77, 96, 446, 169), Dark);
-            style.Surface(hero, "Title shortbread crust", new Rect(81, 100, 438, 161), Toast);
-            style.Surface(hero, "Title icing", new Rect(88, 106, 424, 146), Honey);
-            style.Surface(hero, "Title inset", new Rect(96, 113, 408, 131), Paper);
-            style.Text(hero, "仓鼠仓鼠，别囤了！", new Rect(93, 120, 414, 71), 41, Ink, bold: true);
-            style.Surface(hero, "Logo ribbon", new Rect(163, 193, 274, 47), Forest);
-            style.Text(hero, "HAMSTER HOARD", new Rect(163, 195, 274, 40), 24, Foam, bold: true);
-            Art(hero, "Left cookie crest", new Rect(65, 79, 62, 62), view.Art.Cookie.Snack).rectTransform.localEulerAngles = new Vector3(0, 0, 14);
-            Art(hero, "Right cookie crest", new Rect(473, 79, 62, 62), view.Art.Cookie.Snack).rectTransform.localEulerAngles = new Vector3(0, 0, -14);
-
-            style.Surface(hero, "Diorama shadow", new Rect(48, 570, 504, 101), Shade);
-            style.Surface(hero, "Toy battlefield rim", new Rect(53, 524, 494, 139), Dark);
-            style.Surface(hero, "Toy field cookie base", new Rect(58, 529, 484, 126), Toast);
-            // A clipped patch of the real board under the castle keeps the stage readable as a miniature battlefield.
-            var grass = HoardMenuStyle.Rect(hero, "Toy battlefield surface", new Rect(64, 527, 472, 119));
-            grass.gameObject.AddComponent<RectMask2D>();
-            Art(grass, "Shortbread field", new Rect(0, -16, 472, 455), view.Art.FieldMat);
-            Art(hero, "Castle", new Rect(13, 393, 574, 150), view.Art.Castle);
-            hamster = Art(hero, "Hamster", new Rect(210, 273, 180, 195), view.Art.HamsterHappy);
-            hamsterStart = hamster.rectTransform.anchoredPosition;
-            Art(hero, "Seed turret", new Rect(100, 542, 74, 91), view.Art.Seed.Devices[0]);
-            Art(hero, "Cookie launcher", new Rect(435, 544, 76, 86), view.Art.Cookie.Devices[0]);
-            Art(hero, "Chest", new Rect(260, 553, 80, 75), view.Art.Chests[1]);
-            floatLeft = Art(hero, "Jelly", new Rect(110, 319, 55, 53), view.Art.Jelly.Snack).rectTransform;
-            floatRight = Art(hero, "Walnut", new Rect(430, 318, 54, 57), view.Art.Walnut.Snack).rectTransform;
-            floatLeftStart = floatLeft.anchoredPosition;
-            floatRightStart = floatRight.anchoredPosition;
+            // Place the painting on the full canvas, with controls inside the safe area.
+            matte = HoardMenuStyle.Rect(view.Backdrop.transform.parent, "Outside poster", new Rect()).gameObject.AddComponent<Image>();
+            matte.rectTransform.anchorMin = Vector2.zero;
+            matte.rectTransform.anchorMax = Vector2.one;
+            matte.transform.SetSiblingIndex(view.Backdrop.transform.GetSiblingIndex() + 1);
+            matte.color = Ink;
+            matte.raycastTarget = false;
+            var painting = Art(view.Backdrop.transform.parent, "Beacon", new Rect(0, 0, Width, Height), view.Art.KeyArt);
+            poster = painting.rectTransform;
+            poster.SetSiblingIndex(matte.transform.GetSiblingIndex() + 1);
+            painting.preserveAspect = false;
+            sky = Extension(.93f);
+            waves = Extension(0);
+            RawImage Extension(float v)
+            {
+                var strip = HoardMenuStyle.Rect(poster, "Bleed", new Rect()).gameObject.AddComponent<RawImage>();
+                strip.texture = painting.sprite.texture;
+                strip.uvRect = new Rect(0, v, 1, v == 0 ? .21f : .07f);
+                strip.raycastTarget = false;
+                return strip;
+            }
 
             actions = HoardMenuStyle.Rect(home, "Home actions", new Rect(0, 0, Width, Height)).gameObject.AddComponent<CanvasGroup>();
-            StartButton = HomeAction("开始游戏", new Rect(56, 701, 238, 92), Honey, view.Art.Seed.Devices[0], () => OpenSlots(true));
-            ContinueButton = HomeAction("继续游戏", new Rect(306, 701, 238, 92), Mint, view.Art.Chests[2], () => OpenSlots(false));
-            SettingsButton = HomeAction("设置", new Rect(56, 808, 238, 80), Paper, null, OpenSettings);
-            ExitButton = HomeAction("退出游戏", new Rect(306, 808, 238, 80), Rose, null, () => Show(exit));
-            DrawControlIcon(SettingsButton.transform, false);
-            DrawControlIcon(ExitButton.transform, true);
-            var codex = style.Button(actions.transform, "图鉴", new Rect(193, 914, 214, 57), Paper, game.ToggleCodex);
-            Art(codex.transform, "Jelly emblem", new Rect(26, 10, 34, 34), view.Art.Jelly.Snack);
-            style.Text(codex.transform, "道具图鉴", new Rect(56, 0, 134, 52), 22, Ink, bold: true);
-            record = style.Text(actions.transform, "", new Rect(125, 987, 350, 36), 20, Dark);
+            StartButton = style.Button(actions.transform, "出航", new Rect(86, 819, 428, 101), Honey, Launch);
+            style.Surface(StartButton.transform, "Highlight", new Rect(17, 6, 394, 4), Hex(0xFFF5AD));
+            Art(StartButton.transform, "Starfish", new Rect(40, 19, 57, 57), view.Art.Seed.Snack);
+            primaryText = style.Text(StartButton.transform, "开始守塔", new Rect(100, 0, 220, 94), 37, Ink, bold: true);
+            Arrow(StartButton.transform, new Rect(351, 37, 31, 26), Ink);
+            ContinueButton = DockAction("存档", 44, () => OpenSlots(false));
+            DockAction("图鉴", 175, game.ToggleCodex);
+            SettingsButton = DockAction("设置", 306, OpenSettings);
+            ExitButton = DockAction("退出", 437, () => Show(exit));
+            record = style.Text(actions.transform, "", new Rect(50, 1029, 500, 45), 21, Foam, bold: true);
+            record.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0, -2);
 
             var cover = HoardMenuStyle.Rect(home, "Menu dialogs", new Rect(0, 0, Width, Height));
             dimmer = HoardMenuStyle.Rect(cover, "Dimmer", new Rect(-Width, -Height, Width * 3, Height * 3))
@@ -110,8 +105,8 @@ namespace HamsterHoard
             slotsTitle = Header(slotContent, "选择存档", view.Art.Chests[1]);
             for (int i = 0; i < slotRows.Length; i++) BuildSlot(i);
             slotsNote = style.Text(slotContent, "", new Rect(36, 447, 454, 27), 20, Dark);
-            startFromEmpty = style.Action(slotContent, "开始游戏", new Rect(153, 477, 220, 52), Honey, () => OpenSlots(true));
-            continueFromFull = style.Action(slotContent, "继续游戏", new Rect(153, 477, 220, 52), Mint, () => OpenSlots(false));
+            newVoyage = style.Action(slotContent, "新建航程", new Rect(139, 476, 248, 60), Honey, () => OpenSlots(true));
+            continueFromFull = style.Action(slotContent, "继续游戏", new Rect(139, 476, 248, 60), Mint, () => OpenSlots(false));
 
             settings = style.Panel(cover, "Settings", 508, HoardAudio.HasVibration ? 432 : 358);
             Header((RectTransform)settings.transform, "设置", view.Art.Jelly.Snack);
@@ -130,39 +125,74 @@ namespace HamsterHoard
             exit.gameObject.SetActive(false);
         }
 
-        Button HomeAction(string title, Rect bounds, Color color, Sprite icon, Action action)
+        internal void FitPoster(Vector2Int screen, float scale)
         {
-            var button = style.Button(actions.transform, title, bounds, color, action);
-            if (icon) Art(button.transform, title + " icon", new Rect(23, 12, 59, bounds.height - 28), icon);
-            style.Text(button.transform, title, new Rect(80, 0, 144, bounds.height - 4), 29, Ink, bold: true);
+            // Protect the painted logo and leave the horizon above the primary button.
+            Vector2 canvas = (Vector2)screen / scale;
+            float w = canvas.x;
+            float h = w * 16 / 9;
+            float top = poster.parent.InverseTransformPoint(view.Stage.TransformPoint(Vector3.up * Height * .5f)).y;
+            float bottom = poster.parent.InverseTransformPoint(view.Stage.TransformPoint(Vector3.down * 259)).y;
+            float maxH = (top - bottom) / .73f;
+            h = Mathf.Min(h, maxH);
+            w = Mathf.Min(w, h * .5625f);
+            poster.sizeDelta = new Vector2(w, h);
+            poster.anchoredPosition = new Vector2(0, top - h * .5f);
+            // Extend only the open sky and water, so the logo and face stay undistorted.
+            float above = Mathf.Max(0, canvas.y * .5f - top);
+            float below = Mathf.Max(0, top - h + canvas.y * .5f);
+            PlaceUiRect(sky.rectTransform, new Rect(0, -above, w, above + .07f * h));
+            PlaceUiRect(waves.rectTransform, new Rect(0, .79f * h, w, below + .21f * h));
+        }
+
+        Button DockAction(string name, int x, Action action)
+        {
+            var button = style.Button(actions.transform, name, new Rect(x, 945, 119, 71), Dark, action, true);
+            style.Text(button.transform, name, new Rect(0, 0, 119, 67), 24, Foam, bold: true);
             return button;
         }
 
-        void DrawControlIcon(Transform parent, bool door)
+        bool EmptyPort()
         {
-            if (door)
+            for (int i = 0; i < slotRows.Length; i++)
+                if (game.Saves.Exists(i)) return false;
+            return true;
+        }
+
+        int LatestRun()
+        {
+            long newest = -1;
+            int index = -1;
+            for (int i = 0; i < slotRows.Length; i++)
             {
-                style.Surface(parent, "Door jamb", new Rect(33, 15, 40, 46), Dark);
-                style.Surface(parent, "Door panel", new Rect(38, 20, 28, 36), Toast);
-                style.Surface(parent, "Door handle", new Rect(56, 35, 7, 7), Foam);
-                Arrow(parent, new Rect(53, 28, 28, 21), Ink);
+                var save = game.Saves.Read(i);
+                if (save == null || save.Phase == HoardPhase.Lost || save.LastPlayedUtc <= newest) continue;
+                newest = save.LastPlayedUtc;
+                index = i;
             }
-            else
-            {
-                for (int i = 0; i < 3; i++)
-                {
-                    style.Surface(parent, "Mixer rail", new Rect(31, 22 + i * 14, 42, 5), Dark);
-                    style.Surface(parent, "Mixer cap", new Rect(38 + (i % 2) * 17, 18 + i * 14, 12, 13), Forest);
-                }
-            }
+            return index;
+        }
+
+        void Launch()
+        {
+            if (EmptyPort() && game.StartSlot(0)) return;
+            int index = LatestRun();
+            if (index < 0 || !game.ResumeSlot(index)) OpenSlots(false);
+        }
+
+        internal void SetHome(bool visible)
+        {
+            matte.gameObject.SetActive(visible);
+            poster.gameObject.SetActive(visible);
+            if (!visible) return;
+            primaryText.text = EmptyPort() ? "开始守塔" : LatestRun() >= 0 ? "继续守塔" : "查看存档";
+            displayedRecord = -1;
         }
 
         GameObject Arrow(Transform parent, Rect bounds, Color color)
         {
             var icon = HoardMenuStyle.Rect(parent, "Forward arrow", bounds);
-            style.Surface(icon, "Stem", new Rect(0, 8, 24, 5), color);
-            style.Surface(icon, "Upper tip", new Rect(16, 4, 13, 5), color).rectTransform.localEulerAngles = new Vector3(0, 0, -43);
-            style.Surface(icon, "Lower tip", new Rect(16, 12, 13, 5), color).rectTransform.localEulerAngles = new Vector3(0, 0, 43);
+            style.Text(icon, "→", new Rect(0, -4, 28, 30), 33, color, bold: true);
             return icon.gameObject;
         }
 
@@ -172,8 +202,8 @@ namespace HamsterHoard
             style.Surface(target, "Header ribbon", new Rect(22, 23, width - 44, 69), Forest);
             Art(target, "Header illustration", new Rect(37, 21, 66, 69), icon);
             var label = style.Text(target, title, new Rect(112, 24, width - 207, 65), 33, Foam, TextAnchor.MiddleLeft, true);
-            var close = style.Button(target, "关闭", new Rect(width - 77, 33, 42, 43), Honey, Back);
-            style.Text(close.transform, "×", new Rect(0, 0, 42, 39), 27, Ink, bold: true);
+            var close = style.Button(target, "关闭", new Rect(width - 85, 27, 57, 60), Honey, Back);
+            style.Text(close.transform, "×", new Rect(0, 0, 57, 55), 27, Ink, bold: true);
             return label;
         }
 
@@ -188,7 +218,7 @@ namespace HamsterHoard
             {
                 Button = button, Icon = icon,
                 Detail = style.Text(button.transform, "", new Rect(91, 44, 235, 30), 22, Forest, TextAnchor.MiddleLeft, true),
-                Duration = style.Text(button.transform, "", new Rect(222, 13, 164, 30), 18, Dark, TextAnchor.MiddleRight),
+                Duration = style.Text(button.transform, "", new Rect(219, 13, 172, 30), 18, Dark, TextAnchor.MiddleRight),
                 Date = style.Text(button.transform, "", new Rect(200, 49, 186, 27), 16, Dark, TextAnchor.MiddleRight),
                 Arrow = Arrow(button.transform, new Rect(402, 37, 28, 21), Forest)
             };
@@ -197,7 +227,7 @@ namespace HamsterHoard
         void OpenSlots(bool start)
         {
             newRun = start;
-            slotsTitle.text = start ? "选择新存档" : "继续游戏";
+            slotsTitle.text = start ? "选择新存档" : "航程存档";
             int available = 0, playable = 0;
             for (int i = 0; i < slotRows.Length; i++)
             {
@@ -216,9 +246,10 @@ namespace HamsterHoard
                 row.Arrow.SetActive(row.Button.interactable);
             }
             bool full = start && available == 0, empty = !start && playable == 0;
-            slotsNote.text = full ? "存档已满" : empty ? "暂时没有可继续的存档" : "";
-            ((RectTransform)slots.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, empty || full ? 553 : 465);
-            startFromEmpty.gameObject.SetActive(empty && available > 0);
+            slotsNote.text = full ? "存档已满" : empty ? "暂时没有可继续的存档" :
+                !start && available == 0 ? "可进入已有航程，暂停后重新开始" : "";
+            ((RectTransform)slots.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, !start || full ? 553 : 465);
+            newVoyage.gameObject.SetActive(!start && available > 0);
             continueFromFull.gameObject.SetActive(full && playable > 0);
             Show(slots);
         }
@@ -339,23 +370,17 @@ namespace HamsterHoard
         internal void Tick(float delta)
         {
             if (!view.Home.activeInHierarchy) return;
-            lifetime += delta;
-            hamster.rectTransform.anchoredPosition = hamsterStart + Vector2.up * (2.4f * Mathf.Sin(lifetime * 1.85f));
-            floatLeft.anchoredPosition = floatLeftStart + Vector2.up * (4 * Mathf.Sin(lifetime * 1.35f));
-            floatRight.anchoredPosition = floatRightStart + Vector2.up * (3 * Mathf.Sin(lifetime * 1.6f + 1));
-            Sprite face = lifetime % 5.4f < 4.8f ? view.Art.HamsterHappy : view.Art.HamsterCute;
-            if (hamster.sprite != face) hamster.sprite = face;
             if (displayedRecord != game.BestWave)
             {
                 displayedRecord = game.BestWave;
-                record.text = displayedRecord > 0 ? $"最高纪录  {displayedRecord} 天" : "";
+                record.text = displayedRecord > 0 ? $"最长守卫  {displayedRecord} 天" : "三连造炮  ·  守住灯塔";
             }
             if (!panel) return;
             fade = Mathf.MoveTowards(fade, closing ? 0 : 1, delta * (closing ? 8.5f : 5.5f));
             float ease = 1 - (1 - fade) * (1 - fade);
             panel.alpha = ease;
             panel.transform.localScale = Vector3.one * Mathf.Lerp(.93f, 1, ease);
-            dimmer.color = new Color(.23f, .12f, .065f, .67f * ease);
+            dimmer.color = new Color(.01f, .09f, .18f, .74f * ease);
             if (closing && fade == 0) Hide();
         }
 

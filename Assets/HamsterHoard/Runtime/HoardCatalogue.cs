@@ -9,20 +9,20 @@ namespace HamsterHoard
     internal sealed class HoardCatalogue
     {
         const float BookWidth = 544, BookHeight = 650, TabWidth = 74, TabSpacing = 82, TabHeight = 99;
-        static readonly Color Cocoa = Hex(0x59341E), BurntSugar = Hex(0x854927), Crust = Hex(0xC78848);
-        static readonly Color Sheet = Hex(0xFFF2D4), Gilding = Hex(0xEACB94), Rule = Hex(0xD9AF77);
-        static readonly Color Faded = Hex(0x755C45);
+        static readonly Color Cocoa = Hex(0x0B3150), BurntSugar = Hex(0x156181), Crust = Hex(0xF1943E);
+        static readonly Color Sheet = Hex(0xFBF9ED), Gilding = Hex(0xFFDD83), Rule = Hex(0xA7C8CD);
+        static readonly Color Faded = Hex(0x356079);
         static readonly Color Uncollected = new Color(.70f, .64f, .54f, .61f);
-        static readonly Color[] Washes = { Hex(0xCEDBB0), Hex(0xF4CD92), Hex(0xF6C8CC), Hex(0xE7C6A3), Hex(0xF0CF8F) };
-        static readonly string[] Tabs = { "瓜子", "曲奇", "果冻", "核桃", "宝箱" };
-        static readonly string[] Names = { "瓜子连发器", "曲奇投掷器", "果冻减速区", "核桃路障", "步数宝箱" };
+        static readonly Color[] Washes = { Hex(0xFFE9A0), Hex(0xFFB9A4), Hex(0xAEEAFF), Hex(0xCCED92), Hex(0xDFCAFF) };
+        static readonly string[] Tabs = { "海星", "红螺", "冰晶", "河豚", "宝箱" };
+        static readonly string[] Names = { "海星连发炮", "红螺侧射炮", "冰晶减速阵", "河豚盾墙", "步数宝箱" };
         static readonly string[] Notes =
         {
-            "向同列入口发射瓜子，命中最先碰到的敌人。",
-            "轻点切换左右，只攻击朝向一侧的敌人。",
-            "敌人踩进粉色格会减速，重叠时取最强效果。",
-            "挡住一路，敌人啃碎路障后才能通过。",
-            "同级宝箱三合一；奖励箱可点开领取步数。"
+            "沿本列向下射击，命中第一个海怪。",
+            "轻点切换左右，战斗中也能转向。",
+            "敌人踩进冰蓝格会减速，重叠时取最强效果。",
+            "挡住一路，海怪击破盾墙后才能通过。",
+            "同级宝箱三合一，点奖励箱领步数。"
         };
         static readonly string[] ChestTiers = { "普通箱", "奖励箱", "高级箱", "典藏箱" };
         static readonly string[][] Headings =
@@ -78,7 +78,7 @@ namespace HamsterHoard
             bookInk = book.gameObject.AddComponent<CanvasGroup>();
             DrawBinding();
 
-            style.Text(book, "道具图鉴", new Rect(51, 27, 250, 61), 38, Cocoa, TextAnchor.MiddleLeft, true);
+            style.Text(book, "守塔图鉴", new Rect(51, 27, 250, 61), 38, Cocoa, TextAnchor.MiddleLeft, true);
             Close = style.Button(book, "关闭图鉴", new Rect(470, 33, 46, 46), Honey, game.ToggleCodex);
             style.Text(Close.transform, "×", new Rect(0, 0, 46, 42), 30, Cocoa, bold: true);
 
@@ -225,7 +225,7 @@ namespace HamsterHoard
             featured.color = highest > 0 || chest ? Color.white : Uncollected;
             medallion.color = Washes[selection];
             name.text = Names[selection];
-            note.text = highest > 0 || chest ? Notes[selection] : "合成后收录。";
+            note.text = Notes[selection];
             tierHeading.text = chest ? "宝箱" : "等级";
 
             string[] labels = Headings[selection];

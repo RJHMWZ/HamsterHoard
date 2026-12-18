@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -15,8 +15,8 @@ namespace HamsterHoard
         const string Root = "Assets/HamsterHoard/";
         const string ScenePath = Root + "Scenes/HamsterHoard.unity";
         const string ArtPath = Root + "Art/";
-        static readonly string[] SpriteFiles = { "GiftBoxTrayCell", "GiftBoxTabs", "GiftBoxLid", "SnackCastle", "HamsterExpressions", "EnemyMouse",
-            "SeedDevices", "CookieDevices", "JellyDevices", "WalnutBarriers", "RewardChests", "HeartIcon", "MoveBadge" };
+        static readonly string[] SpriteFiles = { "Port/Lagoon", "Port/Wake", "Port/Surge", "Port/Captain",
+            "Port/Tide", "Port/Beacon", "HeartIcon" };
 
         [MenuItem("Tools/Hamster Hoard/Save battle mat scene")]
         public static void Bake()
@@ -56,33 +56,31 @@ namespace HamsterHoard
 
         static void BindArt(HoardVisuals art, Dictionary<string, Sprite> sprites)
         {
-            Sprite[] Levels(string family, int count) => Enumerable.Range(1, count)
-                .Select(level => sprites.Values.Single(sprite => sprite.name.StartsWith($"{family}_Lv{level:00}_", StringComparison.Ordinal)))
-                .ToArray();
+            void Family(SnackArt family, string name)
+            {
+                family.Snack = sprites[name + "0"];
+                family.Devices = Enumerable.Range(1, 3).Select(i => sprites[name + i]).ToArray();
+            }
 
-            art.FieldMat = sprites["GiftBoxTrayCell"];
-            art.EntryTabClosed = sprites["GiftBox_Tab_Closed"];
-            art.EntryTabOpen = sprites["GiftBox_Tab_Open"];
-            art.GiftBoxLid = sprites["GiftBoxLid"];
-            art.Castle = sprites["Base_SnackCastle"];
-            art.HamsterIdle = sprites["Hero_Hamster_Idle"];
-            art.HamsterWorried = sprites["Hero_Hamster_Worried"];
-            art.HamsterCute = sprites["Hero_Hamster_Cute"];
-            art.HamsterSleep = sprites["Hero_Hamster_Sleep"];
-            art.HamsterStrict = sprites["Hero_Hamster_Strict"];
-            art.HamsterSurprised = sprites["Hero_Hamster_Surprised"];
-            art.HamsterHappy = sprites["Hero_Hamster_Happy"];
-            art.HamsterBigHappy = sprites["Hero_Hamster_BigHappy"];
-            art.MouseRunUp = Enumerable.Range(0, 4).Select(i => sprites[$"Enemy_Mouse_Run_Up_{i:00}"]).ToArray();
-            art.Chests = Levels("Chest", 4);
-            art.Seed.Snack = sprites["Snack_SunflowerSeed"];
-            art.Cookie.Snack = sprites["Snack_Cookie"];
-            art.Jelly.Snack = sprites["Snack_Jelly"];
-            art.Walnut.Snack = sprites["Snack_Walnut"];
-            art.Seed.Devices = Levels("Tower_Seed", 3);
-            art.Cookie.Devices = Levels("Tower_Cookie", 3);
-            art.Jelly.Devices = Levels("Tower_Jelly", 3);
-            art.Walnut.Devices = Levels("Barrier_Walnut", 3);
+            art.FieldMat = sprites["Lagoon"];
+            art.EntryTabClosed = sprites["Wake"];
+            art.EntryTabOpen = sprites["Surge"];
+            art.KeyArt = sprites["Beacon"];
+            art.Castle = sprites["Port"];
+            art.HamsterIdle = sprites["Captain_Idle"];
+            art.HamsterWorried = sprites["Captain_Worried"];
+            art.HamsterCute = sprites["Captain_Cute"];
+            art.HamsterSleep = sprites["Captain_Sleep"];
+            art.HamsterStrict = sprites["Captain_Strict"];
+            art.HamsterSurprised = sprites["Captain_Surprised"];
+            art.HamsterHappy = sprites["Captain_Happy"];
+            art.HamsterBigHappy = sprites["Captain_BigHappy"];
+            art.Invaders = new[] { sprites["Ink"], sprites["Squid"], sprites["ReefTurtle"], sprites["Crab"] };
+            art.Chests = Enumerable.Range(0, 4).Select(i => sprites["Chest" + i]).ToArray();
+            Family(art.Seed, "Star");
+            Family(art.Cookie, "Conch");
+            Family(art.Jelly, "Ice");
+            Family(art.Walnut, "Puffer");
         }
 
         static void CleanPrefab(string filename, params string[] decorationNames)
@@ -150,7 +148,7 @@ namespace HamsterHoard
                 rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 view.Backdrop = background.GetComponent<HoardGiftBoxBackdrop>();
-                view.Backdrop.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(ArtPath + "GiftBoxBackdrop.png");
+                view.Backdrop.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(ArtPath + "Port/HighSea.png");
                 view.Backdrop.color = Color.white;
             }
             Remove(view.Castle.transform.parent, "Red flag");
@@ -181,7 +179,7 @@ namespace HamsterHoard
             RectTransform moves = FindOrCreateRect(hud, "Moves badge", new Rect(446, 20, 106, 73));
             Remove(moves, "Swap icon");
             var badge = moves.GetComponent<Image>();
-            badge.sprite = sprites["MoveUI"];
+            badge.sprite = sprites["Lagoon"];
             badge.color = Color.white;
             badge.type = Image.Type.Simple;
             badge.preserveAspect = true;
@@ -216,7 +214,7 @@ namespace HamsterHoard
                 image.raycastTarget = false;
                 view.EntryTabs[lane] = image;
             }
-            view.Backdrop.FrontTab = view.EntryTabs[0].rectTransform;
+            view.Backdrop.FrontTab = (RectTransform)view.Castle.transform.parent;
             view.Backdrop.SetVerticesDirty();
         }
 

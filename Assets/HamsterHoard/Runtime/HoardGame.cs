@@ -30,8 +30,8 @@ namespace HamsterHoard
         public int Swaps { get; private set; }
         public int Guide { get; private set; }
         public Perk[] Hand { get; private set; }
-        bool CanEnterField => Phase == HoardPhase.Home && !View.OpeningGiftBox;
-        bool BoardControlsAvailable => !Paused && !CodexOpen && !View.OpeningGiftBox;
+        bool CanEnterField => Phase == HoardPhase.Home && !View.Transitioning;
+        bool BoardControlsAvailable => !Paused && !CodexOpen && !View.Transitioning;
         internal bool CanUseBoard => Phase == HoardPhase.Prepare && BoardControlsAvailable;
         internal bool CanTapBoard => (Phase == HoardPhase.Prepare || Phase == HoardPhase.Battle) && BoardControlsAvailable;
         public bool CanInteract => CanUseBoard && Swaps > 0;
@@ -47,7 +47,11 @@ namespace HamsterHoard
 
         void Start()
         {
-            if (Application.isMobilePlatform) Screen.orientation = ScreenOrientation.Portrait;
+            if (Application.isMobilePlatform)
+            {
+                Screen.orientation = ScreenOrientation.Portrait;
+                Application.targetFrameRate = 60;
+            }
             for (int i = 0; i < unlockedLevels.Length; i++)
             {
                 Snack kind = (Snack)(i + 1);
@@ -56,14 +60,14 @@ namespace HamsterHoard
             View.Wire(this);
             Restart(PlayerPrefs.GetInt(GuideKey) == 0);
             Phase = HoardPhase.Home;
-            View.PlayGiftBoxOpening();
+            View.BeginTransition();
             Refresh();
         }
 
         public void EnterField()
         {
             if (!CanEnterField) return;
-            View.PlayGiftBoxOpening();
+            View.BeginTransition();
             Phase = HoardPhase.Prepare;
             Refresh();
         }
@@ -72,10 +76,10 @@ namespace HamsterHoard
         {
             float elapsed = Time.unscaledDeltaTime;
             float delta = Mathf.Min(elapsed, .065f);
-            if (View.OpeningGiftBox)
+            if (View.Transitioning)
             {
-                View.TickGiftBoxOpening(delta);
-                if (!View.OpeningGiftBox) Refresh(false);
+                View.TickTransition(delta);
+                if (!View.Transitioning) Refresh(false);
                 return;
             }
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -132,7 +136,7 @@ namespace HamsterHoard
         {
             if (!CanEnterField || !HoardSaveStore.ValidSlot(slot) || Saves.Exists(slot)) return false;
             activeSlot = slot;
-            View.PlayGiftBoxOpening();
+            View.BeginTransition();
             Restart(PlayerPrefs.GetInt(GuideKey) == 0);
             return true;
         }
@@ -172,7 +176,7 @@ namespace HamsterHoard
                 View.HideStoredSnacks();
             }
             else if (Phase == HoardPhase.Perk || Phase == HoardPhase.Lost) View.HideStoredSnacks();
-            View.PlayGiftBoxOpening();
+            View.BeginTransition();
             Refresh();
             if (Battle != null) View.DrawBattle(Battle);
             SaveRun();
@@ -182,7 +186,7 @@ namespace HamsterHoard
         internal void ReturnHome()
         {
             if (Phase == HoardPhase.Home) return;
-            View.FinishGiftBoxOpening();
+            View.FinishTransition();
             // Complete the current transition before saving. No battle time advances while returning home.
             while (sequence != null && (Phase == HoardPhase.Resolve || Phase == HoardPhase.Results))
             {
@@ -492,7 +496,7 @@ namespace HamsterHoard
 
         public void TogglePause()
         {
-            if (View.OpeningGiftBox) return;
+            if (View.Transitioning) return;
             if (CodexOpen) { ToggleCodex(); return; }
             if (Board == null || Phase == HoardPhase.Home || Phase == HoardPhase.Lost || View.Panels.PerkChoicePlaying) return;
             Paused = !Paused;
@@ -503,7 +507,7 @@ namespace HamsterHoard
 
         public void ToggleCodex()
         {
-            if (Board == null || View.OpeningGiftBox || View.Panels.PerkChoicePlaying) return;
+            if (Board == null || View.Transitioning || View.Panels.PerkChoicePlaying) return;
             CodexOpen = !CodexOpen;
             Pointer.ResetGesture();
             Refresh(false);

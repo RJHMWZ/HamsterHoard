@@ -50,13 +50,13 @@ namespace HamsterHoard
 
     internal sealed class HoardMenuStyle : IDisposable
     {
-        internal static readonly Color Ink = Hex(0x51301F), Dark = Hex(0x694027), Toast = Hex(0xBC793C);
-        internal static readonly Color Honey = Hex(0xF8CF79), Paper = Hex(0xFFF0CE), Foam = Hex(0xFFF9E8);
-        internal static readonly Color Mint = Hex(0xD8E6C4), Rose = Hex(0xF6C5AD), Forest = Hex(0x35604A);
-        internal static readonly Color Shade = new Color(.22f, .12f, .06f, .25f);
+        internal static readonly Color Ink = Hex(0x092E49), Dark = Hex(0x104260), Toast = Hex(0x3885A2);
+        internal static readonly Color Honey = Hex(0xFFD05A), Paper = Hex(0xF9F6E6), Foam = Hex(0xFFFEF5);
+        internal static readonly Color Mint = Hex(0xA2F3E5), Rose = Hex(0xFFB78A), Forest = Hex(0x096986);
+        internal static readonly Color Shade = new Color(.01f, .08f, .17f, .38f);
         readonly Font font;
         readonly HoardAudio audio;
-        readonly Sprite biscuit;
+        readonly Sprite panelSprite;
         Sprite medallion;
 
         internal Sprite Medallion => medallion ? medallion : (medallion = MakeMedallion());
@@ -65,7 +65,7 @@ namespace HamsterHoard
         {
             this.font = font;
             this.audio = audio;
-            biscuit = MakeBiscuit();
+            panelSprite = MakePanelSprite();
         }
 
         internal static RectTransform Rect(Transform parent, string name, Rect bounds)
@@ -79,7 +79,7 @@ namespace HamsterHoard
         internal Image Surface(Transform parent, string name, Rect bounds, Color color)
         {
             var image = Rect(parent, name, bounds).gameObject.AddComponent<Image>();
-            image.sprite = biscuit;
+            image.sprite = panelSprite;
             image.type = Image.Type.Sliced;
             image.color = color;
             image.raycastTarget = false;
@@ -100,8 +100,10 @@ namespace HamsterHoard
         {
             var text = Rect(parent, "Text", bounds).gameObject.AddComponent<Text>();
             text.font = font;
+            // The embedded font already has heavy strokes. Synthetic bold closes
+            // the counters of Chinese glyphs on small screens.
             text.fontSize = size;
-            text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            text.fontStyle = bold && size >= 32 ? FontStyle.Bold : FontStyle.Normal;
             text.alignment = alignment;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;
@@ -119,20 +121,21 @@ namespace HamsterHoard
             {
                 Surface(root, "Pressed wafer shadow", new Rect(0, 5, w, h), Shade);
                 Surface(root, "Cocoa outline", new Rect(0, 0, w, h), Dark);
-                Surface(root, "Baked edge", new Rect(2, 2, w - 4, h - 4), Toast);
+                Surface(root, "Lower edge", new Rect(2, 2, w - 4, h - 4),
+                    color == Honey ? Hex(0xED8B25) : Toast);
             }
-            var top = Surface(root, "Icing", new Rect(4, 4, w - 8, h - 10), color);
+            var top = Surface(root, "Icing", new Rect(3, 3, w - 6, h - 9), color);
             top.raycastTarget = true;
             var button = root.gameObject.AddComponent<HoardMenuButton>();
             button.targetGraphic = top;
             button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
             var colors = button.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = Hex(0xFFF1D6);
-            colors.selectedColor = Hex(0xFFF1D6);
-            colors.pressedColor = Hex(0xE8C293);
-            colors.disabledColor = Hex(0xC3AA87);
-            colors.fadeDuration = .10f;
+            colors.highlightedColor = Hex(0xEDFAFF);
+            colors.selectedColor = Hex(0xEDFAFF);
+            colors.pressedColor = Hex(0xA8D4E6);
+            colors.disabledColor = Hex(0xA2B6BB);
+            colors.fadeDuration = .06f;
             button.colors = colors;
             button.onClick.AddListener(() =>
             {
@@ -163,25 +166,23 @@ namespace HamsterHoard
                 layer.offsetMax = -upperInset;
             }
             Layer("Ground shadow", new Vector2(-3, -15), new Vector2(-3, 13), Shade);
-            Layer("Chocolate shell", Vector2.zero, Vector2.zero, Ink);
-            Layer("Toasted crust", new Vector2(3, 3), new Vector2(3, 3), Toast);
-            Layer("Shortbread rim", new Vector2(7, 8), new Vector2(7, 7), Honey);
-            Layer("Wafer inset", new Vector2(13, 14), new Vector2(13, 13), Hex(0xDDA36A));
-            Layer("Cream filling", new Vector2(16, 18), new Vector2(16, 16), Paper);
+            Layer("Navy shell", Vector2.zero, Vector2.zero, Ink);
+            Layer("Brass rim", new Vector2(3, 5), new Vector2(3, 3), Honey);
+            Layer("Paper", new Vector2(7, 10), new Vector2(7, 7), Paper);
             return root.gameObject.AddComponent<CanvasGroup>();
         }
 
-        static Sprite MakeBiscuit()
+        static Sprite MakePanelSprite()
         {
             const int size = 72, rim = 16;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            { name = "Wafer stamp", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            { name = "Rounded panel", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             var pixels = new Color32[size * size];
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
                 float a = Mathf.Min(x + .5f, size - x - .5f), b = Mathf.Min(y + .5f, size - y - .5f);
-                float corner = Mathf.Min(Mathf.Min(a, b) - 1.1f, (a + b - 12.2f) * .707f);
+                float corner = rim - Mathf.Sqrt(Mathf.Pow(Mathf.Max(0, rim - a), 2) + Mathf.Pow(Mathf.Max(0, rim - b), 2));
                 pixels[y * size + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(corner + .5f) * 255));
             }
             texture.SetPixels32(pixels);
@@ -222,8 +223,8 @@ namespace HamsterHoard
 
         public void Dispose()
         {
-            Object.Destroy(biscuit.texture);
-            Object.Destroy(biscuit);
+            Object.Destroy(panelSprite.texture);
+            Object.Destroy(panelSprite);
             if (medallion)
             {
                 Object.Destroy(medallion.texture);

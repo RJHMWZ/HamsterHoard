@@ -17,9 +17,9 @@ namespace HamsterHoard
         [FormerlySerializedAs("Hamster")] public Sprite HamsterIdle;
         [FormerlySerializedAs("HamsterHug")] public Sprite HamsterWorried;
         public Sprite HamsterCute, HamsterSleep, HamsterStrict, HamsterSurprised, HamsterHappy, HamsterBigHappy;
-        public Sprite FieldMat, Castle, EntryTabClosed, EntryTabOpen, GiftBoxLid;
+        public Sprite FieldMat, Castle, EntryTabClosed, EntryTabOpen, KeyArt;
         public Sprite[] Chests;
-        public Sprite[] MouseRunUp;
+        [FormerlySerializedAs("MouseRunUp")] public Sprite[] Invaders;
         public AudioClip[] MergeSounds;
         public AudioClip MusicLoop;
 
@@ -43,6 +43,6 @@ namespace HamsterHoard
             return tile.Level == 0 ? art.Snack : art.Devices[tile.Level - 1];
         }
 
-        public Sprite Enemy(int runFrame = 0) => MouseRunUp[runFrame % MouseRunUp.Length];
+        public Sprite Enemy(Neighbor kind) => Invaders[(int)kind];
     }
 }

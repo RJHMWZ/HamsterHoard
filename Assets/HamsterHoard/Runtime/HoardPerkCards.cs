@@ -11,7 +11,7 @@ namespace HamsterHoard
         const float DealDuration = .29f, DealSpacing = .125f;
         const float ChoiceLift = .13f, DissolveDuration = .47f;
         static readonly int Cut = Shader.PropertyToID("_Cut"), Ember = Shader.PropertyToID("_Ember");
-        static readonly Color Nut = Hex(0xF1CA98), Berry = Hex(0xF4C6CE), SeedGreen = Hex(0xD8E5B4);
+        static readonly Color Nut = Hex(0xCDEEA3), Berry = Hex(0xB4E9FF), SeedGreen = Hex(0xFFDB7E);
         static readonly Color Lemon = Hex(0xF3D284), Blue = Hex(0xCDE4D8);
 
         readonly struct Face
@@ -26,15 +26,15 @@ namespace HamsterHoard
 
         static readonly Face[] Faces =
         {
-            new Face("再囤一口", "+1 步", "每天备战", Snack.SwapBox, Lemon),
-            new Face("巨型瓜子", "+25%", "瓜子伤害", Snack.Seed, SeedGreen),
-            new Face("曲奇碎一地", "+0.5 格", "曲奇溅射半径", Snack.Cookie, Lemon),
-            new Face("超黏果冻", "+15", "减速百分点", Snack.Jelly, Berry),
-            new Face("双层核桃壳", "+50%", "核桃路障耐久", Snack.Walnut, Nut),
-            new Face("私房零食", $"+{HoardGame.RestoreHealth}", "城堡血量", Snack.Empty, Berry),
+            new Face("顺风起航", "+1 步", "每天备战", Snack.SwapBox, Lemon),
+            new Face("星火齐射", "+25%", "海星伤害", Snack.Seed, SeedGreen),
+            new Face("螺旋爆破", "+0.5 格", "红螺溅射半径", Snack.Cookie, Lemon),
+            new Face("寒潮来袭", "+15", "减速百分点", Snack.Jelly, Berry),
+            new Face("尖刺护甲", "+50%", "河豚盾墙耐久", Snack.Walnut, Nut),
+            new Face("抢修灯塔", $"+{HoardGame.RestoreHealth}", "灯塔耐久", Snack.Empty, Berry),
             new Face("备用步数", "+2 步", "备战步数", Snack.SwapBox, Blue),
-            new Face("额外弹药", "+20%", "瓜子及曲奇伤害", Snack.Seed, Blue),
-            new Face("临时加固", "+50%", "核桃路障耐久", Snack.Walnut, Blue)
+            new Face("额外弹药", "+20%", "海星及红螺伤害", Snack.Seed, Blue),
+            new Face("临时加固", "+50%", "河豚盾墙耐久", Snack.Walnut, Blue)
         };
 
         sealed class Card
@@ -69,7 +69,7 @@ namespace HamsterHoard
             style.Surface(tray, "Title chocolate rim", new Rect(125, 4, 302, 77), Dark);
             style.Surface(tray, "Title biscuit", new Rect(128, 7, 296, 71), Honey);
             style.Surface(tray, "Title icing", new Rect(135, 13, 282, 57), Forest);
-            style.Text(tray, "选择一项强化", new Rect(143, 11, 266, 62), 33, Foam, bold: true);
+            style.Text(tray, "选择一项补给", new Rect(143, 11, 266, 62), 33, Foam, bold: true);
             var left = Art(tray, "Seed crest", new Rect(109, 18, 43, 44), art.Seed.Snack);
             left.rectTransform.localEulerAngles = new Vector3(0, 0, 13);
             var right = Art(tray, "Cookie crest", new Rect(400, 18, 44, 44), art.Cookie.Snack);
